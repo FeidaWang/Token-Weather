@@ -2,59 +2,53 @@
 
 [简体中文](README.zh-CN.md)
 
-Token Weather helps you see how much room a Codex chat may have left. Think of it like a weather forecast: it shows the conditions now and gives you a rough idea of what may happen next.
+Token Weather shows how much context the current Codex chat is using. The desktop sidebar updates as Codex records token usage, so you can see how much room remains before starting another task. The separate scenario planner estimates whether a task fits within a budget you provide.
 
-A **token** is a small piece of text. A chat's **context** is the information the model can use at once. As a conversation grows, that space can fill up. Token Weather helps you notice this before starting your next task.
+## Set up the Codex sidebar
 
-## What can I do with it?
+The Rust desktop runtime on `main` is **2.3.1**. It was tested on Apple silicon with ChatGPT Desktop `26.1120.50957` and Codex `0.171.0-alpha.13.2`.
 
-- **See your chat's weather:** the local Rust panel shows available context information, recent growth, token details and an estimate to the auto-compact threshold when Codex provides a verified reference.
-- **Explore a budget:** enter your own numbers into the separate scenario planner to see whether a task may fit.
-- **Keep control:** run the tools locally, or host the numeric planner on your own server.
-
-Readings and forecasts are estimates, not promises. Missing or unsupported data stays unknown. Chat context is also different from your account usage allowance. Token Weather does not automatically move your chat or change your model.
-
-## Try the panel
-
-The Rust source on `main` is **2.3.1**. It supports ChatGPT Desktop `26.1120.50957` (Codex `0.171.0-alpha.13.2`) and refreshes the panel as Codex records token usage. [Build and register it locally](rust/token-weather-core/README.md).
-
-The latest downloadable Rust local release is **2.1.6**, for macOS on Apple silicon. [Download it and see the release instructions](https://github.com/FeidaWang/Token-Weather/releases/tag/rust-v2.1.6). The ZIP must be extracted and its `bin/token-weather-core` registered with a compatible local MCP host; downloading it alone does not install or connect it. See the [release record](docs/RUST-LOCAL-2.1.6.md) for details and the checksum.
-
-Open **Token Weather Context** from the Codex chat sidebar. Select the weather pill to expand the scale. Token details let you switch between the latest request and the recorded chat total. MCP servers can be opened on demand. The entrance plays on the first successful reading or an explicit tool invocation. Switching back to the panel and background refreshes do not replay it. Reduce Motion disables the entrance.
-
-Want a preview without connecting your chat? Run these commands from the repository root.
+Install Rust and Cargo, then run these commands from the repository root. Use the Codex CLI for the same local profile as the desktop app.
 
 ```sh
 cargo build --release --locked --manifest-path rust/token-weather-core/Cargo.toml
-rust/token-weather-core/target/release/token-weather-core serve --demo
+codex mcp add token_weather_context -- "$PWD/rust/token-weather-core/target/release/token-weather-core" mcp
 ```
 
-Open the local address printed in the terminal and use **Debug state** to switch between Clear and Storm. The preview uses **made-up data**, not your chat. Press Ctrl+C to stop it. Building requires Rust and Cargo. The actual MCP runtime reads the chat selected by the host; compatibility depends on the local Codex version and available records. Manual compaction needs a separately verified and enrolled isolated Codex profile.
+Start a new local Codex chat, ask Codex to show **Token Weather Context**, and expand the tool result into the sidebar. While waiting for the first usage record, the panel shows **Waiting for a reading**. The standard local panel checks for new records about every two seconds while visible and checks again as soon as it becomes visible.
+
+For a custom profile, add `--codex-home /absolute/path/to/profile` before `mcp`. See the [Rust runtime guide](rust/token-weather-core/README.md) for the local preview and optional handover drafts.
+
+## Read the panel
+
+- **Context window** shows the latest recorded request's estimated context usage and the window reported by Codex. Select the weather pill to see the five levels.
+- **Token details** switches between the latest request and recorded chat totals. Codex may also report separate 5-hour and weekly account quotas with reset times.
+- **Growth per turn** uses recent completed turns. When Codex provides a verified auto-compaction threshold and there is enough history, the panel can estimate how many turns remain.
+
+**Last recorded reading** means the displayed figure comes from an older record. **Reading offline** means the panel's request failed and will retry. If you see **Codex version unsupported**, check whether your Codex build is compatible with the runtime you registered.
 
 ## Try the scenario planner
 
-The **Token Weather plugin 1.0.1** update has been submitted to the OpenAI plugin platform. Its [Cloudflare package and checksums](https://github.com/FeidaWang/Token-Weather/releases/tag/v1.0.1) are also available on GitHub. It retains the existing `context-budget` MCP and calculates budgets from numbers you enter. The Rust desktop download above provides local Codex chat readings. See the [release notes](docs/RELEASE-NOTES.md#cloudflare-plugin-101) for details.
+Use the planner to estimate how much room a task and its output might take. With a reference limit of 100,000 tokens, 65,000 already used, a 20,000-token task, and a 5,000-token output reserve, the plan leaves 10,000 tokens.
 
-To run the local scenario demo, use Python 3.9 or newer from the repository folder:
+Run the demo with Python 3.9 or later, then open the loopback URL it prints. The demo starts with sample numbers. Press Ctrl+C to stop it.
 
 ```sh
 python3 -B mcp/demo/server.py --port 0
 ```
 
-Open the local address printed in the terminal. The demo starts with example numbers. Press Ctrl+C to stop it. No extra Python packages are needed.
+See the [planner walkthrough](docs/DEMO.md), [MCP setup](docs/LOCAL-SETUP.md), or [self-hosting guide](docs/SELF-HOSTING.md).
 
-For example, if your reference limit is 100,000 tokens and you've used 65,000, you have 35,000 left against that reference. A task estimated at 20,000 plus a 5,000 output reserve would leave 10,000. These numbers are only as reliable as the inputs; the planner cannot guarantee when Codex will compact a chat.
+## Downloads and support
 
-To connect the planner to an MCP host, see [Local setup](docs/LOCAL-SETUP.md). The optional local observation tool requires Python 3.11+ and an exact chat and workspace binding. For a server you control, see [Self-hosting](docs/SELF-HOSTING.md).
+| Version | Availability |
+| --- | --- |
+| Rust desktop 2.3.1 | Build from `main` using the setup steps above. |
+| Rust desktop 2.1.6 | [macOS Apple silicon ZIP and checksum](https://github.com/FeidaWang/Token-Weather/releases/tag/rust-v2.1.6) |
+| Cloudflare planner 1.0.1 | [Package and checksums](https://github.com/FeidaWang/Token-Weather/releases/tag/v1.0.1) |
 
-## Privacy
+The desktop runtime reads the local record for the chat selected by Codex and keeps numeric history in memory by default. The planner uses the numbers you provide. For details, see the [privacy policy](docs/PRIVACY.md).
 
-The numeric planner accepts numbers and fixed source labels, not chat messages or API keys. The optional local weather tools read compatible local Codex records to extract usage data; they can keep local summaries and service files. Outputs requested in Codex may also be processed by the host. If you host the planner yourself, your hosting provider and proxy may have their own logs. See the [privacy policy](docs/PRIVACY.md) for details and deletion instructions.
+[Report an issue](https://github.com/FeidaWang/Token-Weather/issues) with the desktop and Codex versions, the runtime version, and the status shown in the panel. Keep API keys and private chat records out of public reports.
 
-## Learn more and get help
-
-- [Getting started](docs/START-HERE.md) · [Local setup](docs/LOCAL-SETUP.md) · [Self-hosting](docs/SELF-HOSTING.md)
-- [Automation limits](docs/AUTOMATION.md) · [Release notes](docs/RELEASE-NOTES.md) · [Contributing](CONTRIBUTING.md)
-- [Website and guides](https://feidawang.github.io/Token-Weather/) · [Report a problem](https://github.com/FeidaWang/Token-Weather/issues)
-
-Issues are public: please don't post passwords, API keys or private chat records. Token Weather is maintained by Feida Wang, trading as RSI AI, and the software is available under the [MIT licence](LICENSE). The scenario planner's weather images have their own [attribution and licence](mcp/demo/assets/ATTRIBUTION.md).
+Maintained by Feida Wang (RSI AI). [Project website](https://feidawang.github.io/Token-Weather/) · [Release notes](docs/RELEASE-NOTES.md) · [Contributing](CONTRIBUTING.md) · [MIT licence](LICENSE) · [Artwork credits](mcp/demo/assets/ATTRIBUTION.md)
