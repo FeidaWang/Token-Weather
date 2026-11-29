@@ -14,9 +14,10 @@ use std::{
 use token_weather_core::{
     cache::{CatalogCache, Key},
     catalogs::{self, Catalog, Source},
-    digest, forecast,
+    digest, forecast, handover,
     history::{History, HistoryStore},
     now,
+    service::{Service, TOOL},
 };
 const A: &str = "00000000-0000-4000-8000-000000000001";
 const B: &str = "00000000-0000-4000-8000-000000000002";
@@ -83,7 +84,108 @@ fn usage(n: u64, request: u64) -> Value {
 }
 
 #[test]
-fn native_turn_reasoning_and_weekly_quota_are_scoped_independently() {
+fn handover_scales_with_the_active_model_and_reserves_space_for_bursts() {
+    let mut report = json!({"model":"gpt-6.2-sol","effort":"xhigh","last_request":{"epoch":2}});
+    let mut reading = json!({
+        "available":true,"stale":false,"tokens":650000,"observed_window":828400,
+        "forecast":{"paused":false,"reference_kind":"auto_compact","reference_limit":750000,"points":[]}
+    });
+    let status = handover::assess(&report, &reading, None);
+    assert_eq!(status["stage"], "find_milestone");
+    assert_eq!(status["watch_at"], 550000);
+    assert_eq!(status["prepare_at"], 600000);
+    assert_eq!(status["recommend_at"], 650000);
+    assert_eq!(status["latest_at"], 700000);
+
+    reading["tokens"] = json!(300000);
+    reading["observed_window"] = json!(400000);
+    reading["forecast"]["reference_limit"] = json!(350000);
+    reading["forecast"]["points"] = json!([
+        {"tokens":0,"epoch":1,"completed":true},
+        {"tokens":800000,"epoch":1,"completed":true},
+        {"tokens":200000,"epoch":2,"completed":true},
+        {"tokens":260000,"epoch":2,"completed":true},
+        {"tokens":300000,"epoch":2,"completed":false}
+    ]);
+    report["model"] = json!("gpt-6.1-sol");
+    let status = handover::assess(&report, &reading, None);
+    assert_eq!(status["stage"], "switch_soon");
+    assert_eq!(status["recent_peak_growth"], 60000);
+    assert!(status["latest_at"].as_u64().unwrap() < 300000);
+
+    reading["forecast"]["reference_kind"] = json!("observed_window");
+    assert_eq!(
+        handover::assess(&report, &reading, None)["basis"],
+        "observed_window"
+    );
+    let status = handover::assess(&report, &reading, Some(380000));
+    assert_eq!(status["reference_limit"], 380000);
+    assert_eq!(status["basis"], "planning_target");
+    reading["collection"] = json!({"catching_up":true});
+    assert_eq!(
+        handover::assess(&report, &reading, Some(380000))["stage"],
+        "unavailable"
+    );
+    reading["collection"]["catching_up"] = json!(false);
+    reading["stale"] = json!(true);
+    assert_eq!(
+        handover::assess(&report, &reading, Some(380000))["stage"],
+        "unavailable"
+    );
+}
+
+#[test]
+fn draft_publication_is_advisory_private_and_survives_parallel_retries() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let fixture = Fixture::new();
+    let workspace = &fixture.dir;
+    let brief = workspace.join("checkpoint.md");
+    fs::write(&brief, "Acceptance criteria and next step.\n").unwrap();
+    let mut status = json!({"stage":"prepare","epoch":0,"basis":"observed_window","model":"test","effort":"high"});
+    assert_eq!(
+        handover::publish(workspace, A, &status, Some(&brief)).unwrap(),
+        None
+    );
+    assert!(!workspace.join(".codex").exists());
+    status["basis"] = json!("planning_target");
+    std::thread::scope(|scope| {
+        let a = scope.spawn(|| handover::publish(workspace, A, &status, Some(&brief)).unwrap());
+        let b = scope.spawn(|| handover::publish(workspace, A, &status, Some(&brief)).unwrap());
+        let draft = a.join().unwrap().unwrap();
+        assert_eq!(b.join().unwrap(), Some(draft.clone()));
+        assert!(
+            fs::read_to_string(&draft)
+                .unwrap()
+                .contains("Acceptance criteria and next step.")
+        );
+        assert_eq!(
+            fs::metadata(&draft).unwrap().permissions().mode() & 0o077,
+            0
+        );
+        assert_eq!(fs::read_dir(draft.parent().unwrap()).unwrap().count(), 1);
+        fs::write(&draft, "User-finalized checkpoint").unwrap();
+        assert_eq!(
+            handover::publish(workspace, A, &status, Some(&brief)).unwrap(),
+            Some(draft.clone())
+        );
+        assert_eq!(
+            fs::read_to_string(draft).unwrap(),
+            "User-finalized checkpoint"
+        );
+    });
+    status["epoch"] = json!(1);
+    let malicious = workspace
+        .join(".codex/token-weather-handover")
+        .join(A)
+        .join("1-prepare");
+    symlink(workspace, malicious).unwrap();
+    assert!(handover::publish(workspace, A, &status, Some(&brief)).is_err());
+    assert!(!workspace.join("handover.md").exists());
+}
+
+#[test]
+fn current_desktop_rollout_preserves_turn_reasoning_and_both_quota_windows() {
     let f = Fixture::new();
     let counters = |reasoning| {
         json!({
@@ -107,24 +209,46 @@ fn native_turn_reasoning_and_weekly_quota_are_scoped_independently() {
     };
     let weekly =
         |used| json!({"window_minutes": 10080, "used_percent": used, "resets_at": 1794618525});
-    let short = json!({"window_minutes": 300, "used_percent": 91});
+    let short = || json!({"window_minutes": 300, "used_percent": 91, "resets_at": 1794000000});
+    let mut meta = header(A);
+    meta["payload"]["cli_version"] = json!("0.171.0-alpha.13");
+    let mut older = quota("codex", weekly(99.0), short());
+    older["timestamp"] = json!("2026-11-06T00:00:01Z");
     f.write(&[
-        header(A),
+        meta,
         turn(A),
+        usage(110, 110),
         ledger(A, A, 8),
         ledger(B, A, 9),
-        quota("codex", short, weekly(32.5)),
+        quota("codex", weekly(32.5), short()),
         quota("other", weekly(99.0), Value::Null),
+        quota(
+            "codex",
+            json!({"window_minutes": 300, "used_percent": 105}),
+            Value::Null,
+        ),
+        older,
     ]);
     let mut store = HistoryStore::default();
     let (report, _) = store.read(&f.dir, A, now()).unwrap();
+    assert_eq!(report["tokens"], 110);
+    assert_eq!(report["observed_window"], 100000);
     assert_eq!(report["turn_reasoning"], 8);
+    assert_eq!(report["short_quota"]["used_percent"], 91.0);
+    assert_eq!(report["short_quota"]["resets_at"], 1794000000);
     assert_eq!(report["weekly_quota"]["used_percent"], 32.5);
     assert_eq!(report["weekly_quota"]["resets_at"], 1794618525);
 
     let mut file = fs::OpenOptions::new().append(true).open(f.file()).unwrap();
-    writeln!(file, "{}", turn(B)).unwrap();
-    let (report, _) = store.read(&f.dir, A, now()).unwrap();
+    writeln!(
+        file,
+        "{}\n{}",
+        turn(B),
+        quota("codex", short(), Value::Null)
+    )
+    .unwrap();
+    let (report, collection) = store.read(&f.dir, A, now()).unwrap();
+    assert_eq!(collection["cache_reused"], true);
     assert!(report["turn_reasoning"].is_null());
     assert_eq!(report["weekly_quota"]["used_percent"], 32.5);
     writeln!(file, "{}\n{}", ledger(A, B, 5), ledger(A, A, 9)).unwrap();
@@ -374,7 +498,11 @@ fn replaced_or_rewritten_transcript_invalidates_cache() {
 }
 #[test]
 fn reads_usage_from_supported_desktop_rollouts() {
-    for version in ["0.167.0-alpha.4.1", "0.169.0-alpha.11.1"] {
+    for version in [
+        "0.167.0-alpha.4.1",
+        "0.169.0-alpha.11.1",
+        "0.171.0-alpha.13.2",
+    ] {
         let f = Fixture::new();
         let mut metadata = header(A);
         metadata["payload"]["cli_version"] = json!(version);
@@ -384,6 +512,47 @@ fn reads_usage_from_supported_desktop_rollouts() {
         let (report, _) = HistoryStore::default().read(&f.dir, A, now()).unwrap();
         assert_eq!(report["tokens"], 100, "{version}");
         assert_eq!(report["observed_window"], 100000, "{version}");
+    }
+}
+
+#[tokio::test]
+async fn new_chat_mcp_reading_updates_as_usage_is_written() {
+    let f = Fixture::new();
+    let service = Service::new(f.dir.clone(), None, None).unwrap();
+    let params = json!({"name":TOOL,"_meta":{"threadId":A},"arguments":{"section":"runtime"}});
+    let poll = || service.dispatch("tools/call", &params);
+    let pending = poll().await.unwrap();
+    assert_eq!(pending["_meta"]["reading"]["available"], false);
+    assert_eq!(pending["_meta"]["reading"]["history_status"], "waiting");
+    assert_eq!(pending["_meta"]["reading"]["thread_id"], digest(A));
+
+    let mut metadata = header(A);
+    metadata["payload"]["cli_version"] = json!("unverified");
+    f.write(&[metadata.clone()]);
+    let unsupported = poll().await.unwrap();
+    assert_eq!(
+        unsupported["_meta"]["reading"]["history_status"],
+        "unsupported_version"
+    );
+
+    metadata["payload"]["cli_version"] = json!("0.171.0-alpha.13.2");
+    fs::write(f.file(), metadata.to_string()).unwrap();
+    let partial = poll().await.unwrap();
+    assert_eq!(partial["_meta"]["reading"]["history_status"], "waiting");
+    f.write(&[metadata, turn(A)]);
+    let empty = poll().await.unwrap();
+    assert!(empty["_meta"]["reading"]["tokens"].is_null());
+
+    let mut file = fs::OpenOptions::new().append(true).open(f.file()).unwrap();
+    for tokens in [12_000, 15_000] {
+        writeln!(file, "{}", usage(tokens, tokens)).unwrap();
+        let result = poll().await.unwrap();
+        let reading = &result["_meta"]["reading"];
+        assert_eq!(reading["thread_id"], digest(A));
+        assert_eq!(reading["available"], true);
+        assert_eq!(reading["tokens"], tokens);
+        assert_eq!(reading["observed_window"], 100000);
+        assert!(reading.get("history_status").is_none());
     }
 }
 

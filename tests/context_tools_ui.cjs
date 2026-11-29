@@ -36,7 +36,7 @@ function panel(initial, {firstPanelView, storage = new Map()} = {}) {
   }};
   vm.runInNewContext(script, {Date: Clock, crypto: {randomUUID: require('node:crypto').randomUUID},
     document: {getElementById: byId, createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag),
-      addEventListener(name, callback) { documentEvents[name] = callback; }},
+      addEventListener(name, callback) { (documentEvents[name] ??= []).push(callback); }},
     window: {parent, sessionStorage:{getItem:key => storage.get(key), setItem:(key,value) => storage.set(key,value)},
       addEventListener(name, callback) { onMessage = callback; }},
     setInterval(callback) { intervals.push(callback); },
@@ -45,12 +45,13 @@ function panel(initial, {firstPanelView, storage = new Map()} = {}) {
       if (index !== -1) timers.splice(index, 1);
     },
     setTimeout(callback, delay) {
-      if (delay === 5000 || delay === 1000 || delay === 150) timers.push(callback);
+      if (delay === 5000 || delay === 2000 || delay === 1000 || delay === 150) timers.push(callback);
       return callback;
     },
   });
   return {byId, calls, async refresh(value) { next = value; await timers.shift()(); },
-    get entrances() { return entrances; }, visible() { documentEvents.visibilitychange(); },
+    get entrances() { return entrances; },
+    async visible() { documentEvents.visibilitychange.forEach(callback => callback()); await settle(); },
     notify(meta) { onMessage({source:parent,data:{jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{_meta:meta}}}); },
     setCompact(value) { compactReply = value; },
     advance(delta) { seconds += delta; intervals.forEach(callback => callback()); }};
@@ -58,8 +59,8 @@ function panel(initial, {firstPanelView, storage = new Map()} = {}) {
 
 (async () => {
   assert.match(template, /id="token-details" class="subpanel" open hidden>/);
-  assert.match(template, /id="weather-label"[^>]*aria-expanded="true"/);
-  assert.match(template, /id="weather-scale"[^>]*aria-label="Weather scale">/);
+  assert.match(template, /id="weather-label"[^>]*aria-expanded="false"/);
+  assert.match(template, /id="weather-scale"[^>]*aria-label="Weather scale" hidden>/);
   assert.ok(!template.includes('id="forecast-chart"'));
   assert.doesNotMatch(template, /name="usage-scope"|id="live-indicator"|id="indicator"/);
   for (const [label, icon] of Object.entries({Clear:'sun', Fair:'cloud-sun', Cloudy:'cloud',
@@ -77,7 +78,7 @@ function panel(initial, {firstPanelView, storage = new Map()} = {}) {
   const first = panel(catalogs, {storage});
   await settle();
   assert.equal(first.entrances, 1);
-  first.visible();
+  await first.visible();
   await first.refresh(catalogs);
   first.notify({reading:catalogs});
   first.notify({entrance:'invocation',reading:reading('fixture-B')});
@@ -94,13 +95,21 @@ function panel(initial, {firstPanelView, storage = new Map()} = {}) {
   assert.equal(offline.entrances, 0);
   await offline.refresh(catalogs);
   assert.equal(offline.entrances, 1);
+  const newChat = panel({schema_version: 1, thread_id: 'fixture-A', available: false, history_status: 'waiting'});
+  await settle();
+  assert.equal(newChat.byId('status').textContent, 'Waiting for a reading');
+  assert.equal(newChat.entrances, 0);
+  await newChat.refresh(catalogs);
+  assert.equal(newChat.byId('status').textContent, 'Updated');
+  assert.equal(newChat.byId('forecast-context-tokens').textContent, '28.3k / 475.0k tokens used');
+  assert.equal(newChat.entrances, 1);
   const a = panel(catalogs), b = panel(reading('fixture-B'));
   await settle();
   assert.equal(a.byId('usage').textContent, '28.3k tokens');
   assert.doesNotMatch(template, /id="panel-refresh"/);
   await a.refresh({...catalogs, tokens:30000, last_request:{at:stamp,input:29995,output:5}});
   assert.equal(a.byId('usage').textContent, '30.0k tokens');
-  const resetAt = Math.floor(stamp) + 3600;
+  const resetAt = Math.ceil(stamp) + 3600;
   const expiryAt = resetAt + 3600;
   const formatLocal = seconds => new Intl.DateTimeFormat(undefined, {
     month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
@@ -109,16 +118,16 @@ function panel(initial, {firstPanelView, storage = new Map()} = {}) {
     weekly_used_percent:28, weekly_resets_at:resetAt, banked_reset_available:2, banked_reset_expires_at:expiryAt};
   const quota = panel({...catalogs, account_limits: limits});
   await settle();
-  assert.equal(quota.byId('weekly-usage').textContent, '28% used');
-  assert.equal(quota.byId('weekly-reset').textContent, formatLocal(resetAt));
+  assert.equal(quota.byId('weekly-usage').textContent, '72% left');
+  assert.equal(quota.byId('weekly-reset').textContent, 'Resets in 1h 0m');
   assert.equal(quota.byId('banked-reset').textContent, '2 available · Expires ' + formatLocal(expiryAt));
   await quota.refresh({...catalogs, account_limits:{...limits, banked_reset_available:0, banked_reset_expires_at:null}});
   assert.equal(quota.byId('banked-reset').textContent, '0 available');
   quota.advance(76);
   assert.equal(quota.byId('account-limits').hidden, true);
   await quota.refresh({...catalogs, weekly_quota: {observed_at:stamp, used_percent:32.5, resets_at:resetAt}});
-  assert.equal(quota.byId('weekly-usage').textContent, '32.5% used');
-  assert.equal(quota.byId('weekly-label').textContent, 'Weekly usage · last reported');
+  assert.equal(quota.byId('weekly-usage').textContent, '67.5% left');
+  assert.equal(quota.byId('quota-source').textContent, 'Last reported by Codex');
   assert.equal(quota.byId('banked-row').hidden, true);
   quota.advance(3600);
   assert.equal(quota.byId('account-limits').hidden, true);
@@ -193,9 +202,9 @@ function panel(initial, {firstPanelView, storage = new Map()} = {}) {
   const threshold = {...weather, reference_kind:'sampling_auto_compact', turns_left:120,
     outlook:[{step:1,tokens:42000},{step:2,tokens:44000}]};
   await branded.refresh({...catalogs, tokens:40000, observed_window:200000, forecast:threshold});
-  assert.equal(branded.byId('forecast-context').textContent, '20.0% used');
+  assert.equal(branded.byId('forecast-context').textContent, '20.0%');
   assert.equal(branded.byId('forecast-meter-reserve').style.flexGrow, 50);
-  assert.equal(branded.byId('capacity-reserve-label').textContent, 'compact 50.0%');
+  assert.equal(branded.byId('weather-basis').textContent, 'Weather level uses 40.0% of the auto-compact threshold.');
   assert.equal(branded.byId('forecast-title').textContent, 'Plenty of room');
   assert.equal(branded.byId('forecast-caption').textContent, '99+ turns before auto-compact at 100.0k');
   assert.equal(branded.byId('growth-typical').textContent, '+2.0k');

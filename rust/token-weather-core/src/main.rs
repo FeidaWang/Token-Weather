@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{path::PathBuf, sync::Arc};
 use token_weather_core::{
-    forecast, now,
+    forecast, handover, now,
     owner::OwnerSpec,
     service::{self, Service},
 };
@@ -46,6 +46,21 @@ enum Cmd {
     Snapshot {
         #[arg(long)]
         thread_id: String,
+    },
+    /// Follow one chat and publish workspace-bound handover drafts.
+    WatchHandover {
+        #[arg(long)]
+        thread_id: String,
+        #[arg(long)]
+        workspace: PathBuf,
+        /// Optional maintained Markdown checkpoint inside the workspace.
+        #[arg(long)]
+        brief: Option<PathBuf>,
+        /// Explicit planning target for draft preparation when live limits are unavailable.
+        #[arg(long, value_parser = clap::value_parser!(u64).range(1..))]
+        planning_limit: Option<u64>,
+        #[arg(long)]
+        once: bool,
     },
     Forecast,
 }
@@ -207,12 +222,14 @@ fn demo(q: &ReadQuery) -> Result<Value> {
         "preview_mode":"demo",
         "last_request":{"at":time,"input":input,"cached_input":cached,"cache_write_input":0,"output":500,"reasoning_output":0},
         "turn_reasoning":0,
+        "short_quota":{"observed_at":time,"used_percent":if storm { 87 } else { 24 },"resets_at":time as u64+5400},
         "session_usage":{"at":time,"total":total,"input":total-5500,"cached_input":total*9/10,"cache_write_input":0,"output":5500,"reasoning_output":1000},
         "account_limits":{"kind":"codex_account_limits","thread_id":id,"observed_at":time,"weekly_used_percent":33,"weekly_resets_at":time as u64+518400,"banked_reset_available":2},
         "runtime_supported":true,"skill_catalog_supported":true,"plugin_catalog_supported":true,"native_navigation_supported":true,"native_usage_supported":true,"tool_catalog_supported":true,
         "runtime":{"thread_id":id,"observed_at":time,"active":false,"compaction":{"supported":false},"auto_compact":{"kind":"sampling_runtime_remaining","source":"same_owner_engine_compaction_trace","thread_id":id,"observed_at":time,"measured_at":time,"active_context_tokens":current,"scope_tokens":current,"scope_limit":450000,"full_context_limit":475000,"remaining_tokens":450000-current}}});
-    let report = json!({"samples":samples,"last_request":samples.last()});
+    let report = json!({"samples":samples,"last_request":samples.last(),"model":"demo-model","effort":"high"});
     r["forecast"] = forecast::compute(&report, &r, time)?;
+    r["handover"] = handover::assess(&report, &r, None);
     // These catalog fixtures exist only in the explicitly labelled --demo HTTP
     // preview. Stdio MCP and real reading modes never invoke this function.
     let market = q.catalog == "marketplace";
@@ -316,6 +333,26 @@ async fn stdio(service: Service) -> Result<()> {
     writer.await??;
     Ok(())
 }
+
+fn installed_plugin_home() -> Option<PathBuf> {
+    // Codex supplies PLUGIN_ROOT to the installed plugin but can omit CODEX_HOME.
+    let root = PathBuf::from(std::env::var_os("PLUGIN_ROOT")?)
+        .canonicalize()
+        .ok()?;
+    let executable = std::env::current_exe().ok()?.canonicalize().ok()?;
+    let plugin = root.parent()?;
+    let cache = plugin.parent()?.parent()?;
+    let plugins = cache.parent()?;
+    if executable != root.join("bin/token-weather-core")
+        || plugin.file_name()? != "token-weather-for-codex"
+        || cache.file_name()? != "cache"
+        || plugins.file_name()? != "plugins"
+    {
+        return None;
+    }
+    Some(plugins.parent()?.to_path_buf())
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let args = Args::parse();
@@ -332,13 +369,14 @@ async fn main() -> Result<()> {
         }
         return Ok(());
     }
+    let mcp = matches!(args.command, Cmd::Mcp);
     let home = args
         .codex_home
         .or_else(|| std::env::var_os("CODEX_HOME").map(PathBuf::from))
+        .or_else(|| if mcp { installed_plugin_home() } else { None })
         .unwrap_or_else(|| {
             PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".codex")
         });
-    let mcp = matches!(args.command, Cmd::Mcp);
     ensure!(
         !mcp || args.owner_pid.is_none(),
         "MCP owner PID must come from actual process ancestry"
@@ -366,6 +404,41 @@ async fn main() -> Result<()> {
                 .reading(thread_id, "runtime".into(), "installed".into(), false)
                 .await?
         ),
+        Cmd::WatchHandover {
+            thread_id,
+            workspace,
+            brief,
+            planning_limit,
+            once,
+        } => {
+            let workspace = workspace.canonicalize()?;
+            ensure!(workspace.is_dir(), "Handover workspace must be a directory");
+            let mut previous = None;
+            loop {
+                let result = service
+                    .handover_status(thread_id.clone(), workspace.clone(), planning_limit)
+                    .await?;
+                let status = &result["_meta"]["reading"]["handover"];
+                let draft = handover::publish(&workspace, &thread_id, status, brief.as_deref())?;
+                let change = (
+                    status["epoch"].clone(),
+                    status["stage"].clone(),
+                    status["basis"].clone(),
+                    draft.clone(),
+                );
+                if previous.as_ref() != Some(&change) {
+                    println!("{}", json!({"handover":status,"draft":draft}));
+                    previous = Some(change);
+                }
+                if once {
+                    break;
+                }
+                tokio::select! {
+                    _ = tokio::signal::ctrl_c() => break,
+                    _ = tokio::time::sleep(std::time::Duration::from_secs(5)) => (),
+                }
+            }
+        }
         Cmd::Serve {
             thread_id,
             port,

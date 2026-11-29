@@ -2,6 +2,7 @@ mod api_cost;
 pub mod cache;
 pub mod catalogs;
 pub mod forecast;
+pub mod handover;
 pub mod history;
 pub mod owner;
 pub mod service;

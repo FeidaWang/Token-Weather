@@ -2,8 +2,8 @@
 use crate::{
     cache::{CatalogCache, Key},
     catalogs::{self, Catalog},
-    digest, forecast,
-    history::HistoryStore,
+    digest, forecast, handover,
+    history::{HistoryStore, ReadingUnavailable},
     now,
     owner::{Owner, OwnerSpec},
     thread_id,
@@ -133,6 +133,34 @@ impl Service {
         catalog: String,
         refresh: bool,
     ) -> Result<Value> {
+        self.reading_bound(id, section, catalog, refresh, None)
+            .await
+    }
+
+    pub async fn handover_status(
+        &self,
+        id: String,
+        workspace: PathBuf,
+        planning_limit: Option<u64>,
+    ) -> Result<Value> {
+        self.reading_bound(
+            id,
+            "runtime".into(),
+            "installed".into(),
+            false,
+            Some((workspace, planning_limit)),
+        )
+        .await
+    }
+
+    async fn reading_bound(
+        &self,
+        id: String,
+        section: String,
+        catalog: String,
+        refresh: bool,
+        handover_scope: Option<(PathBuf, Option<u64>)>,
+    ) -> Result<Value> {
         thread_id(&id)?;
         ensure!(
             [
@@ -154,16 +182,30 @@ impl Service {
         let home = self.home.clone();
         let history = self.history.clone();
         let tid = id.clone();
+        let workspace = handover_scope.as_ref().map(|scope| scope.0.clone());
         let numeric = tokio::task::spawn_blocking(move || {
             history
                 .lock()
                 .map_err(|_| anyhow!("History lock unavailable"))?
-                .read(&home, &tid, now())
+                .read_bound(&home, &tid, now(), workspace.as_deref())
         })
         .await?;
         let binding = digest(&id);
         let mut report = json!({});
         let mut reading = json!({"schema_version":1,"thread_id":binding,"available":false,"implementation":"rust"});
+        let numeric = match numeric {
+            Err(error) if handover_scope.is_some() => return Err(error),
+            other => other,
+        };
+        let history_status = match numeric
+            .as_ref()
+            .err()
+            .and_then(|error| error.downcast_ref::<ReadingUnavailable>())
+        {
+            Some(ReadingUnavailable::Pending) => "waiting",
+            Some(ReadingUnavailable::UnsupportedVersion) => "unsupported_version",
+            None => "unavailable",
+        };
         if let Ok((r, collection)) = numeric {
             report = r;
             for key in [
@@ -172,6 +214,7 @@ impl Service {
                 "last_request",
                 "session_usage",
                 "turn_reasoning",
+                "short_quota",
                 "weekly_quota",
                 "api_cost_estimate",
                 "stale",
@@ -363,7 +406,12 @@ impl Service {
                 }
             }
         }
+        if reading["available"] == false {
+            reading["history_status"] = json!(history_status);
+        }
         reading["forecast"] = forecast::compute(&report, &reading, now())?;
+        reading["handover"] =
+            handover::assess(&report, &reading, handover_scope.and_then(|scope| scope.1));
         Ok(
             json!({"content":[{"type":"text","text":"Open Token Weather Context to view the local reading."}],"_meta":{"reading":reading,"capabilities":capabilities}}),
         )

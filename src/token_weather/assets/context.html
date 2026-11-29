@@ -8,334 +8,226 @@
 :root {
   color-scheme: light dark;
   --surface: light-dark(#fff, #191919);
-  --text: light-dark(#212121, #ebebeb);
-  --muted: light-dark(#656565, #9e9e9e);
-  --line: light-dark(#e6e6e6, #2b2b2b);
-  --track: light-dark(#e9e9e9, #303030);
-  --input: light-dark(#246fc5, #2d8ce5);
-  --output: light-dark(#bd511c, #ed6d28);
-  --warn: light-dark(#98600a, #dfa940);
+  --card: light-dark(#f8faff, #202329);
+  --text: light-dark(#202638, #edf0f7);
+  --muted: light-dark(#586476, #a7b1c2);
+  --line: light-dark(#dce3ee, #353d4b);
+  --track: light-dark(#e4eaf3, #343c49);
+  --blue: light-dark(#245ca3, #a4c7ff);
+  --green: light-dark(#217353, #83dcb5);
+  --warn: light-dark(#8d590f, #f1c179);
+  --danger: light-dark(#a52945, #ffa3b0);
   background: var(--surface);
   color: var(--text);
   font: 12px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-main {
-  max-width: 560px; margin: 0 auto; padding-block: 4px;
-  padding-inline: clamp(12px, 6vw, 22px) clamp(12px, 5vw, 22px);
+main { max-width: 410px; margin-inline: auto; padding: 12px clamp(10px, 4vw, 18px) 16px; }
+.panel {
+  container: panel / inline-size;
+  --weather-clear: var(--green);
+  --weather-fair: var(--blue);
+  --weather-cloudy: var(--warn);
+  --weather-showers: light-dark(#9c4a25, #f2aa89);
+  --weather-storm: var(--danger);
+  --flow-fresh: light-dark(#2466cf, #8ab4ff);
+  --flow-cached: light-dark(#067e83, #64dbd0);
+  --flow-write: light-dark(#906100, #e5b45a);
+  --flow-output: light-dark(#b94f29, #f0a17b);
+  --flow-reasoning: light-dark(#7c50b8, #c2aaff);
 }
-.panel-heading { display: flex; align-items: center; gap: 8px; }
-.panel-heading .toggle { min-width: 0; flex: 1; }
-.panel { width: 100%; }
-button { font: inherit; color: inherit; }
-.toggle {
-  width: 100%; min-height: 31px; padding: 0; border: 0; background: transparent;
+.panel-heading, .context-hero, .growth-heading, .session-action-row {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  text-align: left; cursor: pointer;
 }
-.toggle[aria-expanded="false"] { min-height: 43px; }
-.toggle:hover .name { color: var(--muted); }
-.name, .collapsed-summary { display: flex; align-items: center; gap: 7px; }
-.chevron { width: 7px; height: 7px; color: var(--muted); }
-.toggle[aria-expanded="true"] .chevron { transform: rotate(90deg); }
-.toggle[aria-expanded="true"] .collapsed-summary { display: none; }
-.collapsed-summary, .number { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mini, .meter { display: flex; overflow: hidden; background: var(--track); border-radius: 4px; }
-.mini { width: 22px; height: 9px; padding: 1.5px; border-radius: 8px; }
-.mini span, .meter span { display: block; height: 100%; width: 0; border-radius: inherit; }
-.mini span, #fill-input { background: var(--input); }
-#fill-output { background: var(--output); }
-.content { padding: 0 0 10px; }
-#estimate { font-size: 13px; }
-#usage { font-size: 12px; text-align: right; }
-.meter { height: 3.5px; margin: 4px 0 7px; }
+.panel-heading { margin-bottom: 12px; flex-wrap: wrap; }
+.panel-heading h1 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 13px; font-weight: 650; }
+.brand-logo { border-radius: 5px; }
+.state { margin: 0; font-size: 11px; color: var(--muted); }
+.state[data-state="live"]::before {
+  content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 5px 1px 0;
+  border-radius: 50%; background: var(--green);
+}
+.state[data-state="offline"] { color: var(--danger); }
+.number { font-variant-numeric: tabular-nums; white-space: nowrap; }
+button { color: inherit; font: inherit; }
+.sr-only, #token-controls:not([hidden]) ~ .token-breakdown .scope-heading {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.icon {
+  display: inline-block; width: 15px; height: 15px; flex: 0 0 15px; background: currentColor;
+  mask: var(--icon) center / contain no-repeat;
+}
+.content, .weather-forecast { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.capacity-entrance, .forecast-entrance, .subpanel, .tools {
+  border: 1px solid var(--line); border-radius: 12px;
+}
+.capacity-entrance {
+  padding: 12px;
+  background: radial-gradient(ellipse at 95% 0%, color-mix(in srgb, var(--weather, var(--blue)) 11%, transparent), transparent 70%), var(--card);
+}
+.context-hero { flex-wrap: wrap; }
+.context-hero h2, .growth-heading h2 { font-size: 12px; font-weight: 650; margin: 0; }
+.weather-label {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px;
+  min-block-size: 24px; border: 1px solid color-mix(in srgb, currentColor 23%, transparent);
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  color: var(--weather, var(--muted)); border-radius: 99px; cursor: pointer; font-weight: 650;
+}
+.weather-label:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.disclosure, .row-arrow { width: 12px; height: 12px; flex-basis: 12px; transition: transform .15s; }
+[aria-expanded="true"] > .disclosure, details[open] > summary > .disclosure,
+[aria-expanded="true"] > .row-arrow { transform: rotate(90deg); }
+.capacity-reading { margin: 9px 0 0; }
+#forecast-context { display: block; font-size: 36px; font-weight: 640; letter-spacing: -.065em; line-height: 1; }
+.hero-caption { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+.capacity-meter {
+  position: relative; display: flex; gap: 2px; height: 7px; margin: 12px 0 0;
+  border-radius: 4px; background: var(--track);
+}
+.capacity-band { min-width: 0; height: 100%; background: var(--band); border-radius: 3px; }
+.capacity-band.clear { --band: light-dark(#5d9e87, #66bd9f); }
+.capacity-band.fair { --band: light-dark(#6894ce, #83ace2); }
+.capacity-band.cloudy { --band: light-dark(#d2a554, #e2b76e); }
+.capacity-band.showers { --band: light-dark(#d78b6a, #e59c80); }
+.capacity-band.storm { --band: light-dark(#cd7887, #ed94a5); }
+.capacity-band.reserve { --band: light-dark(#cbd3df, #4a5465); }
+.capacity-position {
+  position: absolute; inset-block: -3px; left: clamp(1.5px, var(--meter-position), calc(100% - 1.5px));
+  width: 3px; transform: translateX(-50%); border-radius: 2px; background: var(--text);
+  box-shadow: 0 0 0 1px var(--card);
+}
+.capacity-outlook { margin: 10px 0 0; font-size: 11px; }
+.capacity-outlook strong, .capacity-outlook span { display: block; }
+.capacity-outlook span, .scale-basis { color: var(--muted); }
+.weather-scale { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.scale-bands { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; text-align: center; }
+.scale-bands > span { padding: 3px 0; border-radius: 6px; }
+.scale-bands > [aria-current="true"] { background: color-mix(in srgb, var(--band) 11%, transparent); }
+.scale-bands b, .scale-bands small { display: block; font-size: 10px; color: var(--muted); }
+.scale-bands b { color: var(--text); font-weight: 600; }
+.scale-bands .icon { display: block; width: 14px; height: 14px; margin: 0 auto 2px; color: var(--band); }
+.scale-basis { margin: 6px 0 0; font-size: 11px; }
+.handover-reminder { margin: 0; color: var(--warn); }
+.handover-reminder:empty { display: none; }
+
+.forecast-entrance { padding: 10px 12px; }
+.growth-heading span, .growth-key, .growth-tiles dt { color: var(--muted); font-size: 11px; }
+.growth-bars { position: relative; display: flex; gap: 4px; height: 48px; margin: 9px 0 4px; }
+.growth-bars::after {
+  content: ""; position: absolute; inset-inline: 0; bottom: var(--baseline, 0%);
+  height: 1px; background: var(--line); pointer-events: none;
+}
+.growth-slot { position: relative; flex: 1 1 0; min-width: 0; }
+.growth-bar {
+  position: absolute; inset-inline: 0; bottom: var(--baseline, 0%); height: var(--bar-height);
+  border-radius: 3px 3px 0 0; background: light-dark(#b6c8e3, #4d6180);
+}
+.growth-bar[data-negative="true"] { top: calc(100% - var(--baseline)); bottom: auto; border-radius: 0 0 3px 3px; }
+.growth-bar[data-latest="true"] { background: var(--blue); }
+.growth-bar[data-peak="true"] { background: var(--flow-write); }
+.growth-bar[data-projected="true"] { background: none; border: 1px dashed var(--blue); }
+.growth-key { margin: 0; text-align: end; }
+.growth-tiles { display: flex; gap: 5px; margin: 8px 0 0; }
+.growth-tiles div { flex: 1; min-width: 0; border-radius: 7px; background: var(--card); padding: 4px 7px; }
+.growth-tiles dd { margin: 0; font-size: 13px; font-weight: 650; }
+
+.detail-stack { display: grid; gap: 8px; }
+.detail-stack:not(:has(> :not([hidden]))) { display: none; }
+.subpanel > summary, .tools > summary, .catalog-row .text-link {
+  display: flex; align-items: center; gap: 7px; width: 100%; min-block-size: 34px;
+  padding: 4px 10px; color: var(--text); list-style: none; cursor: pointer;
+}
+.subpanel > summary::-webkit-details-marker, .tools > summary::-webkit-details-marker { display: none; }
+.subpanel > summary:hover, .tools > summary:hover, .catalog-row .text-link:hover { color: var(--blue); }
+.subpanel > summary { font-weight: 620; }
+.subpanel > summary .number, .tools .number, .row-count { margin-inline-start: auto; color: var(--muted); font-weight: 500; }
+.subpanel > summary > .disclosure, .tools > summary > .disclosure { color: var(--muted); margin-inline-start: auto; }
+.subpanel:not([open]) > summary > .number:not(:empty) + .disclosure { margin-inline-start: 0; }
+#token-details[open] #token-summary { display: none; }
+#token-summary { white-space: normal; text-align: end; }
+.token-controls { display: flex; gap: 3px; min-inline-size: 0; margin: 0 10px 8px; padding: 3px; border: 0; border-radius: 8px; background: var(--card); }
+.token-controls label {
+  flex: 1; display: grid; place-items: center; min-inline-size: 0; min-block-size: 26px; padding: 2px 4px;
+  text-align: center; border-radius: 6px; color: var(--muted); cursor: pointer;
+}
+.token-controls input:checked + label { background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); font-weight: 650; }
+.token-controls label:hover { color: var(--blue); }
+.token-breakdown { padding: 0 10px 9px; }
+.token-breakdown h3 { margin: 0 0 5px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 5px; font-size: 11px; font-weight: 500; }
+.token-breakdown h3 .number { color: var(--muted); }
+#token-controls:not([hidden]) ~ .token-breakdown h3 { justify-content: flex-end; }
+.flow-bar { display: flex; height: 6px; margin-bottom: 5px; overflow: hidden; border-radius: 4px; background: var(--track); }
+.flow-bar span { min-width: 0; background: var(--flow-color); }
+.flow-fresh { --flow-color: var(--flow-fresh); }
+.flow-cached { --flow-color: var(--flow-cached); }
+.flow-write { --flow-color: var(--flow-write); }
+.flow-output { --flow-color: var(--flow-output); }
+.flow-reasoning { --flow-color: var(--flow-reasoning); }
 .counts { margin: 0; }
 .count {
-  min-height: 22px; display: grid; align-items: center; gap: 0 12px;
-  grid-template-columns: minmax(0, 1fr) 64px 42px;
+  min-height: 21px; display: grid; align-items: center; gap: 0 6px;
+  grid-template-columns: minmax(0, 1fr) max-content minmax(42px, max-content);
 }
-.count dt, .count dd { margin: 0; }
-.count dt { color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
-.count dd { text-align: right; }
-.count .share { grid-column: 3; color: var(--text); }
+.count dt { color: var(--muted); overflow-wrap: break-word; }
+.count dd { margin: 0; text-align: end; }
 .count dt::before {
-  content: ""; display: inline-block; width: 9px; height: 9px;
-  margin: 0 12px 0 1px; border-radius: 2px; background: var(--input);
+  content: ""; display: inline-block; width: 7px; height: 7px; vertical-align: 1px;
+  margin-inline-end: 6px; border-radius: 2px; background: var(--flow-color);
 }
-.count.output dt::before, .count.reasoning_output dt::before { background: var(--output); }
-.count.subset dt::before { opacity: .4; margin-inline-start: 8px; margin-inline-end: 5px; }
-.hint { text-decoration: underline dotted; text-underline-offset: 2px; }
-.state { color: var(--muted); margin: 0; }
-.footer { margin-top: 8px; text-align: right; }
-.footer a { color: var(--muted); text-underline-offset: 2px; }
-.tools { margin-top: 6px; color: var(--muted); }
-.tools summary {
-  display: flex; align-items: center; gap: 7px; min-height: 27px;
-  cursor: pointer; list-style: none;
-}
-.tools summary::-webkit-details-marker { display: none; }
-.tools summary::before {
-  content: ""; width: 5px; height: 5px; flex: 0 0 5px;
-  border-right: 1px solid currentColor; border-bottom: 1px solid currentColor;
-  transform: rotate(-45deg); margin: 0 4px 0 2px;
-}
-.tools details[open] > summary::before, details.tools[open] > summary::before { transform: rotate(45deg); }
-.tools .number { margin-left: auto; }
-.tool-label { min-width: 0; overflow-wrap: anywhere; }
-.catalog-row { min-height: 27px; display: grid; grid-template-columns: minmax(0, 1fr) 118px; align-items: center; gap: 12px; }
-.text-link { padding: 2px 0; border: 0; background: none; color: var(--muted); cursor: pointer;
-  text-decoration: underline dotted; text-underline-offset: 3px; text-align: left; }
-.text-link:hover { color: var(--text); }
-.catalog-row > span { color: var(--muted); font-size: 11px; text-align: right; }
-.memory-names { padding: 0 0 4px 18px; margin: 0; list-style: none; }
-.memory-names li { padding: 3px 0; overflow-wrap: anywhere; }
-.compact-status { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
-.icon { display: inline-block; width: 20px; height: 20px; flex: 0 0 20px; background: currentColor;
-  mask: var(--icon) center / contain no-repeat; -webkit-mask: var(--icon) center / contain no-repeat; }
-.sheet-button { border: 0; padding: 5px 9px; border-radius: 8px; cursor: pointer; background: light-dark(#e8e8e8, #4a4a4a); }
-.sheet-button:hover { background: light-dark(#dcdcdc, #585858); }
-.sheet-button:disabled { opacity: .5; cursor: default; }
-.weather-forecast { margin-top: 12px; padding-top: 14px; }
-.weather-heading { display: flex; align-items: center; gap: 9px; min-height: 32px; }
-.weather-condition { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
-#weather-symbol { font-size: 24px; line-height: 1.2; }
-#weather-condition { font-size: 14px; font-weight: 500; white-space: nowrap; }
-.weather-controls { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
-.band-button { border: 0; background: none; padding: 5px 0 5px 5px; cursor: pointer; font-size: 12px; white-space: nowrap; }
-.band-button:hover { color: var(--muted); }
-@media (max-width: 360px) {
-  #weather-condition { font-size: 13px; }
-  .band-button { font-size: 11px; }
-}
-:root { --surface: light-dark(#ffffff, #191919); --line: light-dark(#e9ebed, #ffffff13); }
-main { width: 100%; max-width: none; margin: 0; padding: 14px 18px; }
-.panel { border: 0; }
-.panel-heading { padding-bottom: 12px; }
-.panel-heading .name { font-size: 13px; font-weight: 600; letter-spacing: -.15px; }
-.panel-heading .chevron { opacity: .55; }
-.content { padding-bottom: 4px; }
-.weather-forecast { border-top: 0; margin: 0; padding: 17px 0 0; }
-.weather-heading { margin-bottom: 19px; }
-#weather-symbol { font-size: 27px; }
-#weather-condition { font-size: 15px; }
-.band-button { color: var(--muted); border-radius: 7px; padding: 4px 8px; font-size: 10px; }
-.band-button:hover { color: var(--text); background: var(--track); }
-.eyebrow { display: block; color: var(--muted); font-size: 11px; margin-bottom: 6px; }
-.hero-caption { display: block; font-size: 11px; color: var(--muted); line-height: 1.5; margin-top: 5px; }
-.catalog-row { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 11px 10px; border-radius: 9px; }
-.catalog-row:has(button:hover) { background: light-dark(#f4f5f6,#ffffff06); border-color: light-dark(#cdd1d5,#ffffff2b); }
-.catalog-row .text-link { color: var(--text); text-decoration: none; font-size: 11px; font-weight: 500; }
-.catalog-row > span { text-align: left; font-size: 10px; }
-.request-body { padding-top: 12px; }
+.count .share { grid-column: 3; color: var(--muted); }
+.accounting-note, .compact-status, .compact-hint, .compact-fallback, .footer { color: var(--muted); font-size: 11px; margin: 4px 0 0; }
+.local-cost { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 4px; }
+.usage-value { display: flex; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; color: var(--muted); }
+.usage-value dd { margin: 0; color: var(--text); text-align: end; white-space: normal; overflow-wrap: anywhere; }
+.quick-usage { margin: 0 0 6px; }
 
-@media (max-width: 360px) { main { padding: 14px 18px; } .hero-caption { font-size: 10px; } .catalog-row { padding: 10px 8px; } .catalog-row .text-link { font-size: 10px; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.quota-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0 9px 8px; }
+.quota-window:nth-child(1 of :not([hidden])):nth-last-child(1 of :not([hidden])) { grid-column: 1 / -1; }
+.quota-window { min-width: 0; padding: 7px 8px; background: var(--card); border-radius: 7px; --quota-color: var(--blue); }
+.quota-window[data-tone="low"] { --quota-color: var(--warn); }
+.quota-window[data-tone="empty"] { --quota-color: var(--danger); }
+.quota-window p { margin: 0; }
+.quota-label, .quota-reset { display: block; color: var(--muted); font-size: 11px; }
+.quota-window strong { display: block; color: var(--quota-color); font-size: 16px; font-weight: 650; }
+.quota-window .quota-track { display: block; height: 4px; margin: 4px 0; border-radius: 4px; background: var(--track); overflow: hidden; }
+.quota-track span { display: block; height: 100%; border-radius: inherit; background: var(--quota-color); }
+.quota-note, .account-limits .usage-value { margin: 0 10px 7px; font-size: 11px; color: var(--muted); }
 
-.catalog-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border: 0; border-radius: 0; }
-.catalog-row > span { text-align: right; }
-.catalog-row .text-link { font-size: 12px; }
-.accounting-note { margin: 10px 0 0; font-size: 10px; color: var(--muted); line-height: 1.5; }
-.scale-bands { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 3px; text-align: center; }
-.scale-bands b, .scale-bands small { display: block; font-size: 10px; font-weight: 400; color: var(--muted); }
-.state { margin-top: 9px; font-size: 10px; }
+.catalog-row .text-link { border: 0; background: none; text-align: left; padding-inline: 2px; }
+.memory-names, .mcp-catalog-list { list-style: none; margin: 0; padding: 0 10px 7px; }
+.memory-names li, .mcp-catalog-list li { padding-block: 3px; overflow-wrap: anywhere; }
+.mcp-catalog-list li { display: flex; justify-content: space-between; gap: 8px; }
+.mcp-catalog .accounting-note { margin: 0 10px 8px; }
+.sheet-button { min-block-size: 28px; border: 1px solid var(--line); padding: 4px 9px; border-radius: 7px; background: var(--card); cursor: pointer; }
+.sheet-button:hover:not(:disabled) { color: var(--blue); border-color: var(--blue); }
+.sheet-button:disabled { opacity: .55; cursor: default; }
+.compact-advisory { color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); padding: 7px 9px; border-radius: 8px; }
+.compact-advisory p { margin: 0; }
+.compact-advisory > :not(:first-child) { margin-top: 4px; }
+.footer { text-align: end; }
+.footer a { color: inherit; text-underline-offset: 2px; }
 
-
-/* Compact default: only the essential live reading and trend are expanded. */
-main { padding-block: 10px; }
-.panel-heading { padding-bottom: 7px; }
-.weather-forecast { padding-top: 10px; }
-.weather-heading { margin-bottom: 12px; min-height: 28px; }
-#weather-symbol { font-size: 23px; }
-#weather-condition { font-size: 13px; }
-.eyebrow { margin-bottom: 4px; }
-.catalog-row { min-height: 34px; padding-block: 7px; }
-
-
-
-/* Borderless compact hierarchy. All disclosure rows share the same text/arrow grid. */
-.sr-only { position:absolute !important; width:1px !important; height:1px !important; padding:0 !important; margin:-1px !important; overflow:hidden !important; clip:rect(0,0,0,0) !important; white-space:nowrap !important; border:0 !important; }
-:root { --muted:light-dark(#666d71,#969b9f); --accent:light-dark(#237654,#b7d4c2); --soft:light-dark(#f5f7f6,#ffffff06); }
-main { position:relative; max-width:360px; padding:10px 18px; }
-.panel, .panel:has(.toggle[aria-expanded="false"]), .panel-heading { border:0; }
-.panel-heading { min-height:30px; padding-bottom:17px; gap:10px; }
-.collapsed-summary { display:none !important; }
-.panel-heading .toggle { font:inherit; margin:0; cursor:default; }
-.panel-heading .name { font-size:11px; line-height:20px; font-weight:500; color:var(--muted); letter-spacing:0; }
-#weather-symbol { display:block; width:15px; height:15px; flex:0 0 15px; }
-.weather-label {
-  display:inline-flex; align-items:center; gap:5px; padding:0; border:0;
-  background:none; color:var(--weather,var(--muted)); cursor:pointer; white-space:nowrap;
+@container panel (inline-size < 245px) {
+  .quota-grid { grid-template-columns: minmax(0, 1fr); }
+  .scale-bands { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .growth-tiles div { padding-inline: 4px; }
 }
-.weather-label .disclosure { width:12px; height:12px; flex-basis:12px; }
-#weather-condition { font-size:11px; font-weight:500; line-height:20px; }
-.panel-heading .toggle { gap:12px; }
-:root {
-  --weather-clear:light-dark(#267249,#86d5a0);
-  --weather-fair:light-dark(#284f9d,#8ab4ff);
-  --weather-cloudy:light-dark(#86600f,#e7c276);
-  --weather-showers:light-dark(#a95125,#e9a074);
-  --weather-storm:light-dark(#ad3645,#ed9095);
-}
-.weather-forecast { padding:0; }
-.context-hero strong { grid-row:2; font-variant-numeric:tabular-nums; line-height:1.1; margin:0; padding:0; }
-.context-hero .hero-caption { grid-row:3; font-size:10px; line-height:16px; margin:0; color:var(--muted); }
-.disclosure,.row-arrow { transition:transform .15s; }
-[aria-expanded="true"] > .disclosure,details[open] > summary > .disclosure,
-.text-link[aria-expanded="true"] > .row-arrow { transform:rotate(90deg); }
-.weather-scale { margin-top:8px; }
-.scale-basis { margin:4px 0 0; font-size:10px; color:var(--muted); }
-.scale-bands .icon { display:block; width:16px; height:16px; margin:0 auto 3px; color:var(--band); }
-.catalog-row { border:0; min-height:36px; padding:0; display:block; position:static; }
-.catalog-row .text-link { display:grid; grid-template-columns:minmax(0,1fr) auto 12px; align-items:center; gap:10px; width:100%; min-height:36px; padding:0; border:0; background:none; line-height:20px; font-size:11px; font-weight:400; color:var(--muted); }
-.catalog-row .text-link > span:not(.icon) { line-height:20px; }
-.catalog-row .text-link > .row-count { font-size:10px; font-variant-numeric:tabular-nums; color:var(--muted); }
-.catalog-row .text-link > .row-arrow { display:block; width:12px; height:12px; flex-basis:12px; margin:0; color:var(--muted); }
-.catalog-row:has(button:hover) { border:0; background:none; }
-.catalog-row .text-link:hover { color:var(--text); }
-.request-body { padding:8px 0 12px; }
-.count dt::before { display:none; }
-.accounting-note { font-size:10px; }
-.panel {
-  --flow-fresh: light-dark(#2466cf,#6a9eff);
-  --flow-cached: light-dark(#067e83,#44c6ba);
-  --flow-write: light-dark(#906100,#e5b45a);
-  --flow-output: light-dark(#b94f29,#f38e62);
-  --flow-reasoning: light-dark(#7c50b8,#ba9aff);
-  --chart-future: light-dark(#1c5fba,#78adff);
-}
-.capacity-meter {
-  position:relative; display:flex; height:8px; margin:8px 0 3px;
-  border-radius:6px; background:var(--track);
-}
-.capacity-band { min-width:0; height:100%; background:var(--band); }
-.capacity-band:first-child { border-radius:6px 0 0 6px; }
-.capacity-band.reserve,.capacity-meter:has(.reserve[hidden]) .capacity-band.storm { border-radius:0 6px 6px 0; }
-.capacity-band.clear { --band:light-dark(#32997b,#63caae); }
-.capacity-band.fair { --band:light-dark(#578fc4,#86b6e3); }
-.capacity-band.cloudy { --band:light-dark(#c39036,#ffc971); }
-.capacity-band.showers { --band:light-dark(#cf744d,#f49c80); }
-.capacity-band.storm { --band:light-dark(#c5666e,#f2979b); }
-.capacity-band.reserve { --band:light-dark(#d2d2d2,#484848); }
-.capacity-position {
-  position:absolute; inset-block:-3px; z-index:1; width:3px;
-  left:clamp(1.5px,var(--meter-position),calc(100% - 1.5px));
-  transform:translateX(-50%); border-radius:2px; background:light-dark(#242424,#fff);
-  box-shadow:0 0 0 1px var(--surface);
-}
-.capacity-key { display:flex; justify-content:space-between; gap:4px; margin:0; color:var(--muted); font-size:11px; }
-.scale-bands span[aria-current="true"] b { font-weight:650; color:var(--weather); }
-.request-body { padding:2px 0 0; }
-.flow-bar { display:flex; height:9px; margin:0 0 7px; overflow:hidden; border-radius:4px; background:var(--track); }
-.flow-bar span {
-  min-width:0; height:100%;
-  background:linear-gradient(to bottom, #ffffff30, transparent 80%), var(--flow-color);
-}
-.flow-fresh { --flow-color:var(--flow-fresh); }
-.flow-cached { --flow-color:var(--flow-cached); }
-.flow-write { --flow-color:var(--flow-write); }
-.flow-output { --flow-color:var(--flow-output); }
-.flow-reasoning { --flow-color:var(--flow-reasoning); }
-.count { min-height:25px; gap:0 8px; grid-template-columns:minmax(0,1fr) max-content minmax(46px,max-content); }
-.count dt::before { display:inline-block; vertical-align:1px; width:8px; height:8px; margin:0 8px 0 0; background:var(--flow-color); }
-.count .share { color:var(--text); }
-.accounting-note { margin:6px 0 0; color:var(--muted); font-size:11px; line-height:1.45; }
-.subpanel { margin-top:8px; }
-.subpanel > summary { display:flex; align-items:center; gap:7px; justify-content:space-between; min-height:32px; cursor:pointer; color:var(--text); list-style:none; }
-.subpanel > summary::-webkit-details-marker { display:none; }
-.subpanel > summary .icon { width:12px; height:12px; flex:0 0 12px; color:var(--muted); }
-.subpanel > summary .number { margin-inline-start:auto; }
-.subpanel p:last-child { margin-bottom:8px; }
-.local-cost { margin:10px 0 8px; }
-.local-cost .usage-value dt { color:var(--text); }
-.usage-value { display:flex; justify-content:space-between; gap:8px; margin-top:4px; color:var(--muted); }
-.usage-value dd { margin:0; color:var(--text); }
-.panel-heading { min-height:24px; padding-bottom:4px; }
-.panel-heading .toggle { min-height:24px; }
-.panel-heading .name { gap:7px; color:var(--text); font-size:12px; font-weight:600; }
-.brand-logo { display:block; flex:0 0 19px; border-radius:4px; }
-.content,.weather-forecast { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
-.content { padding-bottom:0; }
-.content > :is(.state,.footer) { margin:0; }
-.context-hero { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:3px 8px; }
-.context-hero .hero-caption { font-size:12px; }
-#weather-condition { font-size:13px; font-weight:600; }
-.capacity-outlook { margin:5px 0 0; }
-.capacity-outlook strong { display:block; font-size:24px; font-weight:650; letter-spacing:-.6px; line-height:1.15; }
-.capacity-outlook span { display:block; margin-top:3px; color:var(--muted); }
-.growth-heading { display:flex; justify-content:space-between; align-items:baseline; gap:6px; }
-.growth-heading h2 { margin:0; font-size:13px; }
-.growth-heading span,.growth-key { color:var(--muted); font-size:11px; }
-.growth-bars { display:flex; gap:4px; height:60px; margin:5px 0 3px; }
-.growth-slot { position:relative; flex:1 1 0; min-width:0; }
-.growth-bar {
-  position:absolute; inset-inline:0; bottom:var(--baseline,0%); height:var(--bar-height);
-  border-radius:3px 3px 0 0; background:var(--track);
-}
-.growth-bar[data-negative="true"] { top:calc(100% - var(--baseline)); bottom:auto; border-radius:0 0 3px 3px; }
-.growth-bar[data-latest="true"] { background:light-dark(#777,#c5c5bb); }
-.growth-bar[data-peak="true"] { background:var(--flow-write); }
-.growth-bar[data-projected="true"] { background:none; border:1px dashed var(--muted); }
-.growth-key { margin:0; text-align:end; }
-.growth-tiles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin:6px 0 0; }
-.growth-tiles div { border-radius:7px; background:var(--soft); padding:4px 7px; }
-.growth-tiles dt { color:var(--muted); font-size:11px; }
-.growth-tiles dd { color:var(--text); margin:0; font-size:13px; font-weight:600; }
-.growth-tiles #growth-peak { color:var(--flow-write); }
-.detail-stack:not(:has(> :not([hidden]))) { display:none; }
-.detail-stack > :is(.catalog-row,.tools,.subpanel),.usage-section .subpanel { margin:0; }
-.detail-stack :is(.subpanel > summary,.catalog-row,.catalog-row .text-link) { min-height:28px; }
-.usage-section .subpanel > summary { font-weight:400; }
-.usage-section .subpanel > summary .number { font-size:11px; white-space:normal; text-align:end; }
-.usage-section .quick-usage { margin:0 0 4px; }
-.token-breakdown { margin:4px 0 8px; }
-.token-breakdown h3 { margin:0 0 4px; display:flex; justify-content:space-between; gap:5px; font-size:11px; font-weight:500; }
-.flow-bar { height:6px; margin:1px 0 4px; }
-.count { min-height:21px; }
-.local-cost { margin:4px 0; }
-.account-limits { font-size:11px; }
-.account-limits .counts { display:grid; gap:3px; }
-.account-limits dd { text-align:end; }
-.account-limits .usage-value { margin:0; flex-wrap:wrap; gap:1px 8px; }
-.account-limits .quota-track { flex:0 0 100%; height:4px; margin:3px 0 1px; border-radius:4px; background:var(--track); overflow:hidden; }
-.quota-track span { display:block; height:100%; background:var(--chart-future); }
-.session-action-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.compact-hint,.compact-fallback { color:var(--muted); margin:0; font-size:11px; }
-.compact-fallback code { color:var(--text); }
-#compact-session { border:1px solid var(--line); background:none; }
-#compact-session:hover:not(:disabled) { background:var(--soft); }
-.compact-advisory p { margin:0 0 5px; padding:6px 9px; border-radius:7px; color:light-dark(#9f2932,#ff9fa2); background:light-dark(#fdebec,#421a1c); }
-#compact-primary { width:100%; background:var(--text); color:var(--surface); font-weight:600; min-height:32px; }
-#compact-primary:disabled { opacity:.5; }
-.mcp-catalog-list { list-style:none; margin:0; padding:0; }
-.mcp-catalog-list li { display:flex; justify-content:space-between; gap:8px; padding:3px 0; overflow-wrap:anywhere; }
-@media (max-width:270px) {
-  main { padding-inline:12px; }
-  .growth-bars { gap:3px; }
-  .growth-tiles div { padding-inline:4px; }
+@media (pointer: coarse) {
+  .weather-label, .token-controls label, .subpanel > summary, .tools > summary, .sheet-button { min-block-size: 44px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  main[data-entering] { --entrance-duration:780ms; --entrance-step:150ms; }
-  main[data-entering] :is(.panel-heading,#status,.capacity-entrance,.forecast-entrance,
-      .usage-section,.mcp-catalog,#memory-link-row,#memory,.account-limits,.session-actions,.footer) {
-    animation:panel-enter var(--entrance-duration) cubic-bezier(.22,.68,.28,1) both;
-    animation-delay:calc(var(--entrance-step) * var(--entrance-order, 0));
+  main[data-entering] :is(.capacity-entrance, .forecast-entrance, .detail-stack, .account-limits) {
+    animation: panel-enter .35s ease-out both;
+    animation-delay: calc(var(--entrance-order, 0) * .06s);
   }
-  main[data-entering] .capacity-entrance { --entrance-order:1; }
-  main[data-entering] .forecast-entrance { --entrance-order:2; }
-  main[data-entering] .usage-section { --entrance-order:3; }
-  main[data-entering] :is(.mcp-catalog,#memory-link-row,#memory) { --entrance-order:4; }
-  main[data-entering] .account-limits { --entrance-order:5; }
-  main[data-entering] :is(.session-actions,.footer) { --entrance-order:6; }
-  @keyframes panel-enter {
-    from { opacity:0; transform:translateY(-12px); }
-    to { opacity:1; transform:translateY(0); }
-  }
+  .account-limits { --entrance-order: 1; }
+  .forecast-entrance { --entrance-order: 2; }
+  .detail-stack { --entrance-order: 3; }
+  @keyframes panel-enter { from { opacity: 0; transform: translateY(5px); } }
 }
-@media (prefers-reduced-motion: reduce) {
-  .disclosure,.row-arrow { transition:none; }
-}
-@media (prefers-reduced-motion:reduce) { .disclosure,.row-arrow { transition:none; } }
+@media (prefers-reduced-motion: reduce) { .disclosure, .row-arrow { transition: none; } }
 /* Lucide source icons, ISC license: third_party/lucide-context-icons-LICENSE.txt. */
 .icon-chart-no-axes-combined { --icon: url("data:image/svg+xml;base64,PHN2ZwogIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICB3aWR0aD0iMjQiCiAgaGVpZ2h0PSIyNCIKICB2aWV3Qm94PSIwIDAgMjQgMjQiCiAgZmlsbD0ibm9uZSIKICBzdHJva2U9ImN1cnJlbnRDb2xvciIKICBzdHJva2Utd2lkdGg9IjIiCiAgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIgogIHN0cm9rZS1saW5lam9pbj0icm91bmQiCj4KICA8cGF0aCBkPSJNMTIgMTZ2NSIgLz4KICA8cGF0aCBkPSJNMTYgMTQuNjM5VjIxIiAvPgogIDxwYXRoIGQ9Ik0yMCAxMC42NTZWMjEiIC8+CiAgPHBhdGggZD0ibTIyIDMtOC42NDYgOC42NDZhLjUuNSAwIDAgMS0uNzA4IDBMOS4zNTQgOC4zNTRhLjUuNSAwIDAgMC0uNzA3IDBMMiAxNSIgLz4KICA8cGF0aCBkPSJNNCAxOC40NjNWMjEiIC8+CiAgPHBhdGggZD0iTTggMTQuNjU2VjIxIiAvPgo8L3N2Zz4K"); }
 .icon-chevron-right { --icon: url("data:image/svg+xml;base64,PHN2ZwogIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICB3aWR0aD0iMjQiCiAgaGVpZ2h0PSIyNCIKICB2aWV3Qm94PSIwIDAgMjQgMjQiCiAgZmlsbD0ibm9uZSIKICBzdHJva2U9ImN1cnJlbnRDb2xvciIKICBzdHJva2Utd2lkdGg9IjIiCiAgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIgogIHN0cm9rZS1saW5lam9pbj0icm91bmQiCj4KICA8cGF0aCBkPSJtOSAxOCA2LTYtNi02IiAvPgo8L3N2Zz4K"); }
@@ -350,8 +242,9 @@ main { position:relative; max-width:360px; padding:10px 18px; }
 .icon-cloud-rain { --icon: url("data:image/svg+xml;base64,PHN2ZwogIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICB3aWR0aD0iMjQiCiAgaGVpZ2h0PSIyNCIKICB2aWV3Qm94PSIwIDAgMjQgMjQiCiAgZmlsbD0ibm9uZSIKICBzdHJva2U9ImN1cnJlbnRDb2xvciIKICBzdHJva2Utd2lkdGg9IjIiCiAgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIgogIHN0cm9rZS1saW5lam9pbj0icm91bmQiCj4KICA8cGF0aCBkPSJNNCAxNC44OTlBNyA3IDAgMSAxIDE1LjcxIDhoMS43OWE0LjUgNC41IDAgMCAxIDIuNSA4LjI0MiIgLz4KICA8cGF0aCBkPSJNMTYgMTR2NiIgLz4KICA8cGF0aCBkPSJNOCAxNHY2IiAvPgogIDxwYXRoIGQ9Ik0xMiAxNnY2IiAvPgo8L3N2Zz4K"); }
 .icon-cloud-lightning { --icon: url("data:image/svg+xml;base64,PHN2ZwogIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICB3aWR0aD0iMjQiCiAgaGVpZ2h0PSIyNCIKICB2aWV3Qm94PSIwIDAgMjQgMjQiCiAgZmlsbD0ibm9uZSIKICBzdHJva2U9ImN1cnJlbnRDb2xvciIKICBzdHJva2Utd2lkdGg9IjIiCiAgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIgogIHN0cm9rZS1saW5lam9pbj0icm91bmQiCj4KICA8cGF0aCBkPSJNNiAxNi4zMjZBNyA3IDAgMSAxIDE1LjcxIDhoMS43OWE0LjUgNC41IDAgMCAxIC41IDguOTczIiAvPgogIDxwYXRoIGQ9Im0xMyAxMi0zIDVoNGwtMyA1IiAvPgo8L3N2Zz4K"); }
 .icon-refresh-cw { --icon: url("data:image/svg+xml;base64,PHN2ZwogIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICB3aWR0aD0iMjQiCiAgaGVpZ2h0PSIyNCIKICB2aWV3Qm94PSIwIDAgMjQgMjQiCiAgZmlsbD0ibm9uZSIKICBzdHJva2U9ImN1cnJlbnRDb2xvciIKICBzdHJva2Utd2lkdGg9IjIiCiAgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIgogIHN0cm9rZS1saW5lam9pbj0icm91bmQiCj4KICA8cGF0aCBkPSJNMyAxMmE5IDkgMCAwIDEgOS05IDkuNzUgOS43NSAwIDAgMSA2Ljc0IDIuNzRMMjEgOCIgLz4KICA8cGF0aCBkPSJNMjEgM3Y1aC01IiAvPgogIDxwYXRoIGQ9Ik0yMSAxMmE5IDkgMCAwIDEtOSA5IDkuNzUgOS43NSAwIDAgMS02Ljc0LTIuNzRMMyAxNiIgLz4KICA8cGF0aCBkPSJNOCAxNkgzdjUiIC8+Cjwvc3ZnPgo="); }
-:is(button, summary, a):focus { outline:none; }
-:is(button, summary, a):focus-visible { outline:2px solid var(--input); outline-offset:3px; border-radius:6px; }
+:is(button, summary, a):focus-visible, .token-controls input:focus-visible + label {
+  outline: 2px solid var(--blue); outline-offset: 2px;
+}
 [hidden] { display: none !important; }
 </style>
 <!-- Bundled icon license
@@ -405,33 +298,28 @@ Source: https://github.com/lucide-icons/lucide (icons: blocks, book-open, search
 <body>
 <main id="weather-panel">
 <section id="panel" class="panel" aria-label="Context for this chat">
-  <div class="panel-heading"><h1 id="toggle" class="toggle">
+  <header class="panel-heading"><h1>
     <span class="name"><img class="brand-logo" src="data:image/png;base64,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" width="19" height="19" alt="">Token Weather</span>
-    <span id="collapsed-summary" class="collapsed-summary" hidden>
-      <span id="headline" class="number"></span>
-      <span class="mini" aria-hidden="true"><span id="mini-fill"></span></span>
-    </span>
-  </h1></div>
+  </h1><p id="status" class="state" role="status">Waiting for a reading</p></header>
   <div id="content" class="content">
-    <p id="status" class="state" role="status">Waiting for a reading</p>
-    <section id="weather-forecast" class="weather-forecast" aria-label="Context and forecast">
+    <section id="weather-forecast" class="weather-forecast" aria-labelledby="capacity-title">
       <div class="capacity-entrance">
         <div class="context-hero">
-          <button id="weather-label" class="weather-label" type="button" aria-expanded="true" aria-controls="weather-scale" title="Weather scale">
+          <h2 id="capacity-title">Context window</h2>
+          <button id="weather-label" class="weather-label" type="button" aria-expanded="false" aria-controls="weather-scale">
             <span id="weather-symbol" class="icon icon-cloud" aria-hidden="true"></span><span id="weather-condition">Waiting</span>
             <span class="sr-only">Weather scale</span><span class="icon icon-chevron-right disclosure" aria-hidden="true"></span>
           </button>
-          <span id="forecast-context-tokens" class="hero-caption number"></span>
         </div>
-        <p id="forecast-hero" class="capacity-outlook" hidden><strong id="forecast-title"></strong><span id="forecast-caption"></span></p>
+        <p class="capacity-reading"><strong id="forecast-context" class="number">—</strong><span id="forecast-context-tokens" class="hero-caption"></span></p>
         <div id="forecast-meter" class="capacity-meter" role="progressbar" aria-label="Context window used" aria-valuemin="0" aria-valuemax="100" hidden>
           <span id="capacity-clear" class="capacity-band clear"></span><span id="capacity-fair" class="capacity-band fair"></span>
           <span id="capacity-cloudy" class="capacity-band cloudy"></span><span id="capacity-showers" class="capacity-band showers"></span>
           <span id="capacity-storm" class="capacity-band storm"></span><span id="forecast-meter-reserve" class="capacity-band reserve" hidden></span>
           <i class="capacity-position" aria-hidden="true"></i>
         </div>
-        <p id="capacity-key" class="capacity-key" hidden><span id="forecast-context"></span><span id="capacity-reserve-label" hidden></span></p>
-        <div id="weather-scale" class="weather-scale" role="group" aria-label="Weather scale">
+        <p id="forecast-hero" class="capacity-outlook" hidden><strong id="forecast-title"></strong><span id="forecast-caption"></span></p>
+        <div id="weather-scale" class="weather-scale" role="group" aria-label="Weather scale" hidden>
           <div class="scale-bands">
             <span id="scale-Clear" style="--band:var(--weather-clear)"><i class="icon icon-sun" aria-hidden="true"></i><b>Clear</b><small>0–35%</small></span>
             <span id="scale-Fair" style="--band:var(--weather-fair)"><i class="icon icon-cloud-sun" aria-hidden="true"></i><b>Fair</b><small>35–55%</small></span>
@@ -442,22 +330,42 @@ Source: https://github.com/lucide-icons/lucide (icons: blocks, book-open, search
           <p id="weather-basis" class="scale-basis" hidden></p>
         </div>
       </div>
+      <p id="handover-reminder" class="handover-reminder" role="status"></p>
       <div id="compact-advisory" class="compact-advisory" hidden>
         <p id="compact-warning">Compact when idle to make room for the next turn.</p>
         <button id="compact-primary" class="sheet-button" type="button" disabled>Compact session</button>
         <p id="compact-urgent-fallback" hidden>Use <code>/compact</code> in Codex.</p>
         <span id="compact-urgent-status" class="compact-status" role="status" hidden></span>
       </div>
-      <div class="forecast-entrance">
-        <div class="growth-heading"><h2>Growth per turn</h2><span>last 10</span></div>
-        <div id="growth-bars" class="growth-bars" role="img" aria-label="Recent completed turn growth" hidden></div>
-        <p id="growth-projected" class="growth-key" hidden>Dashed = projected</p>
-        <dl class="growth-tiles">
-          <div><dt>Typical</dt><dd id="growth-typical" class="number">—</dd></div>
-          <div><dt>Peak</dt><dd id="growth-peak" class="number">—</dd></div>
-          <div><dt>Cache hit</dt><dd id="cache-share" class="number">—</dd></div>
-        </dl>
+    </section>
+    <details id="account-limits" class="subpanel account-limits" open hidden>
+      <summary>Codex quota<span class="icon icon-chevron-right disclosure" aria-hidden="true"></span></summary>
+      <div id="quota-grid" class="quota-grid" hidden>
+        <div id="short-row" class="quota-window" hidden>
+          <p><span class="quota-label">5 hours</span><strong id="short-usage" class="number"></strong></p>
+          <span class="quota-track" aria-hidden="true"><span id="short-fill"></span></span>
+          <time id="short-reset" class="quota-reset" hidden></time>
+        </div>
+        <div id="weekly-row" class="quota-window" hidden>
+          <p><span class="quota-label">Weekly</span><strong id="weekly-usage" class="number"></strong></p>
+          <span class="quota-track" aria-hidden="true"><span id="weekly-fill"></span></span>
+          <time id="weekly-reset" class="quota-reset" hidden></time>
+        </div>
       </div>
+      <p id="quota-source" class="quota-note" hidden></p>
+      <dl class="counts">
+        <div id="banked-row" class="usage-value" hidden><dt>Earned resets</dt><dd id="banked-reset" class="number"></dd></div>
+      </dl>
+    </details>
+    <section id="growth-panel" class="forecast-entrance" aria-labelledby="growth-title" hidden>
+      <div class="growth-heading"><h2 id="growth-title">Growth per turn</h2><span id="growth-range" hidden>Completed turns</span></div>
+      <div id="growth-bars" class="growth-bars" role="img" aria-label="Recent completed turn growth" hidden></div>
+      <p id="growth-projected" class="growth-key" hidden>Dashed = projected</p>
+      <dl class="growth-tiles">
+        <div id="growth-typical-row" hidden><dt>Typical</dt><dd id="growth-typical" class="number">—</dd></div>
+        <div id="growth-peak-row" hidden><dt>Peak</dt><dd id="growth-peak" class="number">—</dd></div>
+        <div id="cache-share-row" hidden><dt>Cache hit</dt><dd id="cache-share" class="number">—</dd></div>
+      </dl>
     </section>
 
     <div class="detail-stack">
@@ -467,14 +375,21 @@ Source: https://github.com/lucide-icons/lucide (icons: blocks, book-open, search
         </dl>
         <details id="token-details" class="subpanel" open hidden>
           <summary>Token details<span id="token-summary" class="number"></span><span class="icon icon-chevron-right disclosure" aria-hidden="true"></span></summary>
+          <fieldset id="token-controls" class="token-controls" hidden>
+            <legend class="sr-only">Token breakdown</legend>
+            <input id="scope-request" class="sr-only" type="radio" name="token-scope" checked>
+            <label for="scope-request">Latest request</label>
+            <input id="scope-session" class="sr-only" type="radio" name="token-scope">
+            <label for="scope-session">Chat total</label>
+          </fieldset>
           <div id="request-details" class="token-breakdown" hidden>
-            <h3>Latest request<span id="usage" class="number"></span></h3>
+            <h3><span class="scope-heading">Latest request</span><span id="usage" class="number"></span></h3>
             <div id="meter" class="flow-bar" aria-hidden="true" hidden></div>
             <dl id="counts" class="counts" aria-label="Share of latest request tokens" hidden></dl>
             <p id="request-note" class="accounting-note" hidden>Breakdown unavailable</p>
           </div>
           <div id="session-details" class="token-breakdown" hidden>
-            <h3>Chat usage<span id="session-total" class="number"></span></h3>
+            <h3><span class="scope-heading">Chat usage</span><span id="session-total" class="number"></span></h3>
             <div id="session-meter" class="flow-bar" aria-hidden="true" hidden></div>
             <dl id="session-counts" class="counts" aria-label="Share of recorded chat tokens"></dl>
             <div id="local-cost" class="local-cost" hidden>
@@ -488,25 +403,15 @@ Source: https://github.com/lucide-icons/lucide (icons: blocks, book-open, search
       </section>
       <div id="memory-link-row" class="catalog-row" hidden><button id="memory-link" class="text-link" type="button" aria-controls="memory" aria-expanded="false"><span>Memory files</span><span id="memory-link-count" class="row-count"></span><span class="icon icon-chevron-right row-arrow" aria-hidden="true"></span></button></div>
       <details id="memory" class="tools" hidden>
-        <summary><span class="tool-label">Memory files</span><span id="memory-count" class="number"></span></summary>
-        <ul id="memory-names" class="memory-names"></ul>
+        <summary><span class="tool-label">Memory files</span><span id="memory-count" class="number"></span><span class="icon icon-chevron-right disclosure" aria-hidden="true"></span></summary>
+        <ul id="memory-names" class="memory-names" role="list"></ul>
       </details>
       <details id="mcp-catalog" class="subpanel mcp-catalog" hidden>
         <summary>MCP servers<span id="mcp-summary" class="number"></span><span class="icon icon-chevron-right disclosure" aria-hidden="true"></span></summary>
-        <ul id="mcp-catalog-list" class="mcp-catalog-list"></ul>
+        <ul id="mcp-catalog-list" class="mcp-catalog-list" role="list"></ul>
         <p id="mcp-catalog-state" class="accounting-note" role="status" hidden></p>
       </details>
     </div>
-    <section id="account-limits" class="account-limits" aria-label="Codex account limits" hidden>
-      <dl class="counts">
-        <div id="weekly-row" class="usage-value" hidden>
-          <dt id="weekly-label">Weekly usage</dt><dd id="weekly-usage" class="number"></dd>
-          <dd id="weekly-meter" class="quota-track" aria-hidden="true" hidden><span id="weekly-fill"></span></dd>
-        </div>
-        <div id="weekly-reset-row" class="usage-value" hidden><dt>Resets</dt><dd id="weekly-reset" class="number"></dd></div>
-        <div id="banked-row" class="usage-value" hidden><dt>Earned resets</dt><dd id="banked-reset" class="number"></dd></div>
-      </dl>
-    </section>
     <div id="session-actions" class="session-actions" hidden>
       <div class="session-action-row">
         <p id="compact-hint" class="compact-hint" hidden>No need to compact yet</p>
@@ -601,7 +506,7 @@ Source: https://github.com/lucide-icons/lucide (icons: blocks, book-open, search
     const valid = !changed && count(used) && count(windowSize) && windowSize > 0;
     const limit = valid ? Math.min(threshold ?? windowSize, windowSize) : null;
     const band = limit ? weatherBands.find(({end}) => used / limit * 100 < end) ?? weatherBands.at(-1) : null;
-    const label = band?.label ?? "Waiting";
+    const label = band?.label ?? "Scale";
     el("panel").style.setProperty("--weather", band ? "var(--weather-" + label.toLowerCase() + ")" : "var(--muted)");
     el("weather-condition").textContent = label;
     el("weather-symbol").className = "icon icon-" + (band?.icon ?? "cloud");
@@ -613,9 +518,11 @@ Source: https://github.com/lucide-icons/lucide (icons: blocks, book-open, search
       percentText(used, limit) + " of the auto-compact threshold." : "";
 
     const meter = el("forecast-meter");
-    meter.hidden = el("capacity-key").hidden = !valid;
+    meter.hidden = !valid;
+    el("forecast-context").textContent = valid ? percentText(used, windowSize) : "—";
     el("forecast-context-tokens").textContent = valid ? compact(used) + " / " + compact(windowSize) :
-      count(used) && !changed ? compact(used) + " tokens" : "Awaiting usage";
+      count(used) && !changed ? compact(used) + " tokens" : "";
+    if (valid) el("forecast-context-tokens").textContent += " tokens used";
     el("forecast-context-tokens").title = valid ? tokenNumber(used) + " last reported / " + tokenNumber(windowSize) + " usable tokens" : "";
     if (!valid) return;
 
@@ -631,10 +538,6 @@ Source: https://github.com/lucide-icons/lucide (icons: blocks, book-open, search
     const reserve = el("forecast-meter-reserve");
     reserve.hidden = limit >= windowSize;
     reserve.style.flexGrow = (windowSize - limit) / windowSize * 100;
-    el("forecast-context").textContent = percentText(used, windowSize) + " used";
-    const caption = el("capacity-reserve-label");
-    caption.hidden = !threshold;
-    caption.textContent = threshold ? "compact " + percentText(limit, windowSize) : "";
   }
 
   let growthSignature;
@@ -662,9 +565,12 @@ Source: https://github.com/lucide-icons/lucide (icons: blocks, book-open, search
     growthSignature = signature;
     el("growth-typical").textContent = Number.isFinite(typical) ? signed(typical) : "—";
     el("growth-peak").textContent = peak === null ? "—" : signed(peak);
+    el("growth-typical-row").hidden = !Number.isFinite(typical);
+    el("growth-peak-row").hidden = peak === null;
     const bars = el("growth-bars");
     const items = projected ? [...history, {delta:typical, projected:true}, {delta:typical, projected:true}] : history;
     bars.hidden = !deltas.length && !projected;
+    el("growth-range").hidden = !deltas.length;
     el("growth-projected").hidden = !projected;
     const above = Math.max(1, peak ?? 0, projected ? typical : 0);
     const below = Math.max(0, ...deltas.map(delta => -delta));
@@ -700,6 +606,9 @@ Source: https://github.com/lucide-icons/lucide (icons: blocks, book-open, search
     const threshold = verifiedThreshold(valid ? forecast : null);
     renderCapacity(threshold);
     renderGrowth(valid ? forecast : null);
+    const hasGrowth = !el("growth-bars").hidden || !el("growth-typical-row").hidden;
+    el("growth-panel").hidden = !hasGrowth && el("cache-share-row").hidden;
+    el("growth-title").textContent = hasGrowth ? "Growth per turn" : "Latest request";
     const remaining = threshold && count(data.tokens) ? Math.max(0, threshold - data.tokens) : null;
     const turns = threshold && !forecast.paused && count(forecast.turns_left) ? forecast.turns_left : null;
     const capped = turns > 99;
@@ -800,34 +709,68 @@ Source: https://github.com/lucide-icons/lucide (icons: blocks, book-open, search
   const localAccountTime = new Intl.DateTimeFormat(undefined, {
     month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
   });
+  const validPercent = value => Number.isFinite(value) && value >= 0 && value <= 100;
+  const validReset = value => count(value) && value <= 253402300799;
+  function resetCountdown(seconds) {
+    const minutes = Math.floor(seconds / 60);
+    const hours = Math.floor(minutes / 60);
+    const days = Math.floor(hours / 24);
+    if (days) return days + "d " + hours % 24 + "h";
+    if (hours) return hours + "h " + minutes % 60 + "m";
+    return minutes ? minutes + "m" : "<1m";
+  }
+
+  function usableQuota(window, now) {
+    return validPercent(window?.used_percent) && Number.isFinite(window.observed_at) &&
+      window.observed_at <= now + 1 && (window.resets_at == null
+        ? now - window.observed_at <= 75 : validReset(window.resets_at) && window.resets_at > now);
+  }
+
+  function renderQuotaWindow(key, window, now) {
+    const row = el(key + "-row");
+    row.hidden = !window;
+    if (!window) return;
+    const remaining = 100 - window.used_percent;
+    const formatted = remaining > 0 && remaining < 0.1 ? "<0.1" :
+      remaining < 100 && remaining > 99.9 ? ">99.9" : tokenNumber(Math.round(remaining * 10) / 10);
+    el(key + "-usage").textContent = formatted + "% left";
+    el(key + "-fill").style.width = remaining + "%";
+    row.dataset.tone = remaining === 0 ? "empty" : remaining < 20 ? "low" : "normal";
+    const reset = el(key + "-reset");
+    reset.hidden = window.resets_at == null;
+    if (!reset.hidden) {
+      const date = new Date(window.resets_at * 1000);
+      reset.textContent = "Resets in " + resetCountdown(window.resets_at - now);
+      reset.dateTime = date.toISOString();
+      reset.title = "Resets " + localAccountTime.format(date);
+    }
+  }
+
   function renderAccountLimits() {
     const limits = data.account_limits;
     const valid = !error && !changed && fresh(limits, 75) && limits.kind === "codex_account_limits";
-    const recorded = data.weekly_quota;
+    const recordReady = !error && !changed && !data.collection?.catching_up;
     const now = Date.now() / 1000;
-    const percent = value => Number.isFinite(value) && value >= 0 && value <= 100;
-    const nativeWeekly = valid && percent(limits.weekly_used_percent) &&
-      (limits.weekly_resets_at == null || limits.weekly_resets_at > now);
-    const recordedWeekly = !error && !changed && !data.collection?.catching_up &&
-      percent(recorded?.used_percent) && Number.isFinite(recorded.observed_at) &&
-      recorded.observed_at <= now + 1 && (recorded.resets_at == null
-        ? now - recorded.observed_at <= 75 : count(recorded.resets_at) && recorded.resets_at > now);
-    const weekly = nativeWeekly ? limits.weekly_used_percent : recordedWeekly ? recorded.used_percent : null;
-    const futureTime = value => count(value) && value > Date.now() / 1000 && value <= 253402300799
+    const recorded = window => recordReady && usableQuota(window, now) ? window : null;
+    const short = recorded(data.short_quota);
+    const weeklyOwner = valid ? {used_percent: limits.weekly_used_percent,
+      resets_at: limits.weekly_resets_at, observed_at: limits.observed_at} : null;
+    const nativeWeekly = usableQuota(weeklyOwner, now);
+    const weekly = nativeWeekly ? weeklyOwner : recorded(data.weekly_quota);
+    const futureTime = value => validReset(value) && value > now
       ? localAccountTime.format(value * 1000) : "";
-    const resets = nativeWeekly ? futureTime(limits.weekly_resets_at) : recordedWeekly ? futureTime(recorded.resets_at) : "";
     const expiry = valid ? futureTime(limits.banked_reset_expires_at) : "";
     const banked = valid && count(limits.banked_reset_available) && (limits.banked_reset_expires_at == null || expiry);
-    el("weekly-row").hidden = el("weekly-meter").hidden = weekly === null;
-    el("weekly-label").textContent = nativeWeekly ? "Weekly usage" : "Weekly usage · last reported";
-    el("weekly-usage").textContent = weekly === null ? "" : tokenNumber(weekly) + "% used";
-    el("weekly-fill").style.width = (weekly ?? 0) + "%";
-    el("weekly-reset-row").hidden = !resets;
-    el("weekly-reset").textContent = resets;
+    renderQuotaWindow("short", short, now);
+    renderQuotaWindow("weekly", weekly, now);
+    el("quota-grid").hidden = !short && !weekly;
+    const hasRecorded = !!short || (!!weekly && !nativeWeekly);
+    el("quota-source").hidden = !hasRecorded;
+    el("quota-source").textContent = nativeWeekly && hasRecorded ? "5-hour quota · last reported" : "Last reported by Codex";
     el("banked-row").hidden = !banked;
     el("banked-reset").textContent = banked ? tokenNumber(limits.banked_reset_available) + " available" +
       (expiry ? " · Expires " + expiry : "") : "";
-    el("account-limits").hidden = weekly === null && !banked;
+    el("account-limits").hidden = !short && !weekly && !banked;
   }
 
   let toolCatalog, toolPollAt = -Infinity, toolCatalogSignature;
@@ -858,33 +801,68 @@ Source: https://github.com/lucide-icons/lucide (icons: blocks, book-open, search
       ? "Server catalog unavailable" : "Reading server catalog…";
   }
 
+  let usageScope = "request";
+  let sessionBreakdownAvailable = false;
+  function renderUsageScope() {
+    const hasRequest = !changed && !!data.last_request;
+    const hasSession = !changed && sessionBreakdownAvailable;
+    const showSession = hasSession && (!hasRequest || usageScope === "session");
+    el("scope-request").checked = !showSession;
+    el("scope-session").checked = showSession;
+    el("token-controls").hidden = !hasRequest || !hasSession;
+    el("request-details").hidden = !hasRequest || showSession;
+    el("session-details").hidden = !showSession;
+    el("token-details").hidden = !hasRequest && !hasSession;
+    el("usage-section").hidden = el("token-details").hidden && el("quick-usage").hidden;
+  }
+  for (const scope of ["request", "session"]) {
+    el("scope-" + scope).addEventListener("change", () => {
+      usageScope = scope;
+      renderUsageScope();
+    });
+  }
+
   function health() {
     renderMemory();
     renderCompaction();
     renderForecast();
     renderAccountLimits();
     renderToolCatalog();
-    el("request-details").hidden = changed || !data.last_request;
-    el("token-details").hidden = el("request-details").hidden && el("session-details").hidden;
-    el("usage-section").hidden = el("token-details").hidden && el("quick-usage").hidden;
+    renderUsageScope();
     const at = data.last_request?.at;
     const clock = Date.now() / 1000;
     const valid = typeof at === "number" && Number.isFinite(at) && at >= 0 && at <= clock + 1;
     const old = data.stale || !valid || clock - at > data.max_age_seconds;
+    const handover = data.handover;
+    let reminder = "";
+    if (!old && !error && !changed && !data.collection?.catching_up && !data.runtime?.awaiting_usage) {
+      reminder = {
+        prepare: "Prepare a handover draft.",
+        find_milestone: "Plan a fresh chat at the next safe milestone.",
+        switch_soon: "Switch to a fresh chat once the current step is safe."
+      }[handover?.stage] ?? "";
+      if (reminder && handover.basis === "observed_window") reminder += " Based on the observed window.";
+    }
+    const handoverStatus = el("handover-reminder");
+    if (handoverStatus.textContent !== reminder) handoverStatus.textContent = reminder;
+    const unavailable = data.available === false ? ({
+      waiting: "Waiting for a reading",
+      unsupported_version: "Codex version unsupported",
+    }[data.history_status] ?? "Reading unavailable") : "";
+    const hasReading = count(data.tokens);
     const state = changed ? "Chat binding changed" : error ? "Reading offline" :
+      unavailable || (
       data.runtime?.awaiting_usage ? "Waiting for updated usage" :
       data.runtime?.active === true ? "Response running · last reported usage" :
-      data.collection?.catching_up ? "Catching up" : old ? "Last recorded reading" : "";
-    const hasReading = count(data.tokens);
+      data.collection?.catching_up ? "Catching up" : !hasReading ? "Waiting for a reading" :
+      old ? "Last recorded reading" : "");
     const detail = valid ? new Date(at * 1000).toLocaleString() : "";
     el("usage").title = [el("usage").textContent ? tokenNumber(data.tokens) + " tokens" : "", state, detail].filter(Boolean).join(" · ");
-    el("headline").title = ["Estimated context used", state, detail].filter(Boolean).join(" · ");
-    el("status").hidden = hasReading && !state;
-    if (hasReading && state) el("status").textContent = state;
-    if (!hasReading) {
-      const label = changed || error || data.runtime?.awaiting_usage ? state : "Waiting for a reading";
-      if (el("status").textContent !== label) el("status").textContent = label;
-    }
+    const status = el("status");
+    const label = state || "Updated";
+    status.dataset.state = changed || error ? "offline" : !state ? "live" : "idle";
+    status.title = detail;
+    if (status.textContent !== label) status.textContent = label;
   }
 
   function flow(usage, total) {
@@ -932,14 +910,7 @@ Source: https://github.com/lucide-icons/lucide (icons: blocks, book-open, search
   }
 
   function render() {
-    const tokens = data.tokens, windowSize = data.observed_window;
-    const hasReading = count(tokens);
-    const hasWindow = count(windowSize) && windowSize > 0;
-    const percent = hasReading && hasWindow ? tokens / windowSize * 100 : null;
-    el("collapsed-summary").hidden = percent === null;
-    el("headline").textContent = percent === null ? "" : "≈" + percentText(tokens, windowSize);
-    el("mini-fill").style.width = Math.min(100, percent ?? 0) + "%";
-
+    const tokens = data.tokens;
     const latest = flow(data.last_request || {}, tokens);
     el("usage").textContent = latest ? compact(tokens) + " tokens" : "";
     renderFlow(latest, tokens, "meter", "counts");
@@ -948,6 +919,7 @@ Source: https://github.com/lucide-icons/lucide (icons: blocks, book-open, search
     const showCache = !changed && !!latest && count(cached) && input > 0 && cached <= input;
     const showReasoning = !changed && !data.collection?.catching_up && count(data.turn_reasoning) && data.turn_reasoning > 0;
     el("quick-usage").hidden = !showReasoning;
+    el("cache-share-row").hidden = !showCache;
     el("cache-share").textContent = showCache ? percentText(cached, input) : "—";
     el("cache-share").title = showCache ? tokenNumber(cached) + " of " + tokenNumber(input) + " input tokens" : "";
     el("reasoning-summary").hidden = !showReasoning;
@@ -956,7 +928,7 @@ Source: https://github.com/lucide-icons/lucide (icons: blocks, book-open, search
 
     const session = data.session_usage;
     const cumulative = flow(session || {}, session?.total);
-    el("session-details").hidden = !cumulative;
+    sessionBreakdownAvailable = !!cumulative;
     el("session-total").hidden = !cumulative;
     el("session-total").textContent = cumulative ? compact(session.total) + " tokens" : "";
     el("session-total").title = cumulative ? tokenNumber(session.total) + " tokens" : "";
@@ -999,7 +971,6 @@ Source: https://github.com/lucide-icons/lucide (icons: blocks, book-open, search
       throw new Error("Reading identity changed");
     }
     expectedThread = next.thread_id;
-    if (next.available === false) throw new Error("Reading unavailable");
     data = next;
     if (data.runtime?.thread_id === expectedThread) compactUncertain = false;
     changed = false;
@@ -1090,6 +1061,12 @@ Source: https://github.com/lucide-icons/lucide (icons: blocks, book-open, search
   let initialized = false;
   let refreshing = false;
   let refreshTimer;
+  if (mcp || live) {
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) clearTimeout(refreshTimer);
+      else refresh();
+    });
+  }
   el("mcp-catalog").addEventListener("toggle", () => {
     if (el("mcp-catalog").open && !el("mcp-catalog").hidden) {
       toolPollAt = -Infinity;
@@ -1109,7 +1086,7 @@ Source: https://github.com/lucide-icons/lucide (icons: blocks, book-open, search
   }
 
   async function refresh() {
-    if (refreshing) return;
+    if (refreshing || document.hidden) return;
     clearTimeout(refreshTimer);
     refreshing = true;
     let meta;
@@ -1138,7 +1115,9 @@ Source: https://github.com/lucide-icons/lucide (icons: blocks, book-open, search
       delete data.memory_files;
     } finally {
       refreshing = false;
-      refreshTimer = setTimeout(refresh, data.runtime_supported ? 1000 : 5000);
+      if (!document.hidden) {
+        refreshTimer = setTimeout(refresh, error ? 5000 : data.runtime_supported ? 1000 : 2000);
+      }
     }
     render();
     if (!error) finishFirstReading(meta);
@@ -1148,8 +1127,7 @@ Source: https://github.com/lucide-icons/lucide (icons: blocks, book-open, search
   render();
   if (!mcp) finishFirstReading();
   setInterval(health, 1000);
-  if (mcp) refresh();
-  else if (live) refreshTimer = setTimeout(refresh, 5000);
+  if (mcp || live) refresh();
 })();
 </script>
 </body>

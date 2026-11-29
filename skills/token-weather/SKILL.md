@@ -40,6 +40,19 @@ verify its peer, engine ancestry, exact loaded root and workspace before
 supplying those fields. Never invent unavailable measurements or promote a
 local configuration value to a live boundary.
 
+The panel gives handover reminders using the current context window, any
+verified compaction limit and recent completed-turn growth. When the user asks
+to monitor a chat and prepare drafts, run the workspace-bound watcher:
+
+    "<plugin-root>/bin/token-weather-core" watch-handover \
+      --thread-id "$CODEX_THREAD_ID" --workspace "/absolute/source/workspace"
+
+Use --brief with an explicit Markdown checkpoint inside that workspace to
+carry task details into the draft. When a live boundary is absent, the watcher
+only reports reminders unless the user has supplied a planning target with
+--planning-limit. This target is advisory. A draft needs review at a safe
+milestone. The resulting path and stage are printed when they change.
+
 The ordinary Rust runtime does not create chats, compact sessions, install
 plugins, authorise connectors or modify configuration. In the verified
 isolated Desktop, selecting and sending the Token Weather plugin mention

@@ -12,7 +12,7 @@ use std::{
 };
 const LINE: usize = 256 * 1024;
 const BUDGET: u64 = 8 * 1024 * 1024;
-const CACHE_VERSION: u8 = 7;
+const CACHE_VERSION: u8 = 8;
 const MAX_PENDING_COST_REQUESTS: usize = 64;
 const VERSIONS: &[&str] = &[
     "0.160.0",
@@ -21,7 +21,26 @@ const VERSIONS: &[&str] = &[
     "0.167.0-alpha.3.2",
     "0.167.0-alpha.4.1",
     "0.169.0-alpha.11.1",
+    "0.171.0-alpha.13",
+    "0.171.0-alpha.13.2",
 ];
+
+#[derive(Debug)]
+pub(crate) enum ReadingUnavailable {
+    Pending,
+    UnsupportedVersion,
+}
+
+impl std::fmt::Display for ReadingUnavailable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Pending => "Transcript has not been written yet",
+            Self::UnsupportedVersion => "Unsupported rollout version",
+        })
+    }
+}
+
+impl std::error::Error for ReadingUnavailable {}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct RecordedUsage {
     at: f64,
@@ -34,18 +53,40 @@ struct RecordedUsage {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-struct WeeklyQuota {
+struct QuotaWindow {
     observed_at: f64,
     used_percent: f64,
     resets_at: Option<u64>,
 }
 
-impl WeeklyQuota {
+impl QuotaWindow {
+    fn parse(window: &Value, at: f64) -> Option<Self> {
+        let result = Self {
+            observed_at: at,
+            used_percent: window["used_percent"].as_f64()?,
+            resets_at: if window["resets_at"].is_null() {
+                None
+            } else {
+                Some(window["resets_at"].as_u64()?)
+            },
+        };
+        result.valid().then_some(result)
+    }
+
     fn valid(&self) -> bool {
         self.observed_at.is_finite()
             && self.observed_at >= 0.0
             && (0.0..=100.0).contains(&self.used_percent)
             && self.resets_at.is_none_or(|at| at <= 253402300799)
+    }
+}
+
+fn update_quota(current: &mut Option<QuotaWindow>, next: QuotaWindow) {
+    if current
+        .as_ref()
+        .is_none_or(|old| next.observed_at >= old.observed_at)
+    {
+        *current = Some(next);
     }
 }
 impl RecordedUsage {
@@ -241,7 +282,8 @@ pub struct History {
     cache_write_input: Option<u64>,
     session_usage: Option<RecordedUsage>,
     turn_usage: Option<(String, RecordedUsage)>,
-    weekly_quota: Option<WeeklyQuota>,
+    short_quota: Option<QuotaWindow>,
+    weekly_quota: Option<QuotaWindow>,
     api_estimate: ApiEstimate,
     signature: Option<String>,
 }
@@ -254,7 +296,8 @@ impl History {
                 .turn_usage
                 .as_ref()
                 .is_none_or(|(id, usage)| thread_id(id).is_ok() && usage.valid())
-            && self.weekly_quota.as_ref().is_none_or(WeeklyQuota::valid)
+            && self.short_quota.as_ref().is_none_or(QuotaWindow::valid)
+            && self.weekly_quota.as_ref().is_none_or(QuotaWindow::valid)
             && self.cache_write_input.is_none_or(|w| {
                 self.samples
                     .back()
@@ -461,24 +504,15 @@ impl History {
                     let limits = &p["rate_limits"];
                     if limits["limit_id"] == "codex"
                         && let Ok(at) = stamp(&row["timestamp"])
-                        && let Some(weekly) = ["primary", "secondary"]
-                            .into_iter()
-                            .map(|name| &limits[name])
-                            .find(|window| window["window_minutes"] == 10080)
-                        && let Some(percent) = weekly["used_percent"].as_f64()
                     {
-                        let quota = WeeklyQuota {
-                            observed_at: at,
-                            used_percent: percent,
-                            resets_at: weekly["resets_at"].as_u64(),
-                        };
-                        if quota.valid()
-                            && self
-                                .weekly_quota
-                                .as_ref()
-                                .is_none_or(|q| at >= q.observed_at)
-                        {
-                            self.weekly_quota = Some(quota);
+                        for window in [&limits["primary"], &limits["secondary"]] {
+                            if let Some(quota) = QuotaWindow::parse(window, at) {
+                                match window["window_minutes"].as_u64() {
+                                    Some(300) => update_quota(&mut self.short_quota, quota),
+                                    Some(10080) => update_quota(&mut self.weekly_quota, quota),
+                                    _ => {}
+                                }
+                            }
                         }
                     }
                     let info = &p["info"];
@@ -559,7 +593,7 @@ impl History {
         json!({"samples":self.samples,"last_request":request,"tokens":last.map(|p|p.tokens),"observed_window":self.window,
             "model":self.model,"effort":self.effort,"history_truncated":self.truncated,
             "session_usage":self.session_usage,
-            "turn_reasoning":turn_reasoning,"weekly_quota":self.weekly_quota,
+            "turn_reasoning":turn_reasoning,"short_quota":self.short_quota,"weekly_quota":self.weekly_quota,
             "api_cost_estimate":self.api_estimate.report(),
             "stale":last.is_none_or(|p|now-p.at>120.0||p.at>now+1.0),"max_age_seconds":120})
     }
@@ -634,6 +668,9 @@ fn find(home: &Path, id: &str) -> Result<PathBuf> {
             }
         }
     }
+    if matches.is_empty() {
+        return Err(ReadingUnavailable::Pending.into());
+    }
     ensure!(
         matches.len() == 1,
         "Exact unique root transcript unavailable"
@@ -667,6 +704,16 @@ impl HistoryStore {
         }
     }
     pub fn read(&mut self, home: &Path, id: &str, now: f64) -> Result<(Value, Value)> {
+        self.read_bound(home, id, now, None)
+    }
+
+    pub fn read_bound(
+        &mut self,
+        home: &Path,
+        id: &str,
+        now: f64,
+        workspace: Option<&Path>,
+    ) -> Result<(Value, Value)> {
         let path = find(home, id)?;
         let f = open_read(&path)?;
         let meta = f.metadata()?;
@@ -676,10 +723,10 @@ impl HistoryStore {
             .by_ref()
             .take((LINE + 1) as u64)
             .read_until(b'\n', &mut header)?;
-        ensure!(
-            header.len() <= LINE && header.last() == Some(&b'\n'),
-            "Incomplete transcript header"
-        );
+        ensure!(header.len() <= LINE, "Transcript header too large");
+        if header.last() != Some(&b'\n') {
+            return Err(ReadingUnavailable::Pending.into());
+        }
         let head: Value = serde_json::from_slice(&header)?;
         let m = &head["payload"];
         ensure!(
@@ -690,18 +737,24 @@ impl HistoryStore {
                     .is_some_and(|s| Path::new(s).is_absolute()),
             "Transcript identity mismatch"
         );
+        if let Some(workspace) = workspace {
+            ensure!(
+                fs::canonicalize(m["cwd"].as_str().unwrap())? == workspace,
+                "Handover workspace does not match the source chat"
+            );
+        }
         ensure!(
             m["parent_thread_id"].is_null()
                 && m["parentThreadId"].is_null()
                 && m["source"].get("subagent").is_none(),
             "Root transcript required"
         );
-        ensure!(
-            m["cli_version"]
-                .as_str()
-                .is_some_and(|s| VERSIONS.contains(&s)),
-            "Unsupported rollout version"
-        );
+        if !m["cli_version"]
+            .as_str()
+            .is_some_and(|s| VERSIONS.contains(&s))
+        {
+            return Err(ReadingUnavailable::UnsupportedVersion.into());
+        }
         let hash = digest(&header);
         let header_len = header.len() as u64;
         if !self.entries.contains_key(id)
